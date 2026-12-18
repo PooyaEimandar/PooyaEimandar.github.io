@@ -39,6 +39,13 @@ for image_jpg in assets/images/*.jpg; do
   fi
 done
 
+# THIRD_PARTY_NOTICES.md names the Sib revision Cargo.toml pins; keep them equal.
+sib_revision=$(sed -n 's/^sib = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+if [ -z "$sib_revision" ] || ! grep -q "$sib_revision" THIRD_PARTY_NOTICES.md; then
+  echo "THIRD_PARTY_NOTICES.md does not name the Sib revision in Cargo.toml (${sib_revision:-none})." >&2
+  exit 1
+fi
+
 # CI runs `npm run check:timeline` before this script, so HTML that was
 # committed stale fails there instead of being regenerated here unnoticed.
 echo "Generating SEO timelines from data/timeline.json"
@@ -55,10 +62,18 @@ scripts/build-wasm.sh "$portfolio_profile"
 
 echo "Staging the deployable site"
 mkdir -p _site/data _site/timeline _site/assets/css _site/assets/fonts _site/assets/images
-cp CNAME THIRD_PARTY_NOTICES.md LICENSE robots.txt 404.html Pooya_Eimandar_CV.pdf _site/
+cp CNAME THIRD_PARTY_NOTICES.md LICENSE robots.txt Pooya_Eimandar_CV.pdf _site/
+cp favicon.ico favicon.svg apple-touch-icon.png _site/
+# Each page asks for its script and stylesheet with this build's id, so a
+# browser never pairs a fresh page with a cached stylesheet from the last one.
 portfolio_build_id="${GITHUB_SHA:-$(date -u +%Y%m%d%H%M%S)}"
-sed "s/__BUILD_ID__/${portfolio_build_id}/g" index.html > _site/index.html
-cp timeline/index.html _site/timeline/
+for page in index.html 404.html timeline/index.html; do
+  sed "s/__BUILD_ID__/${portfolio_build_id}/g" "$page" > "_site/$page"
+done
+if grep -rl '__BUILD_ID__' _site >/dev/null; then
+  echo "A page in _site still has an unstamped __BUILD_ID__." >&2
+  exit 1
+fi
 cp assets/css/site.css _site/assets/css/
 cp assets/images/social.png _site/assets/images/
 for image_jpg in assets/images/*.jpg; do

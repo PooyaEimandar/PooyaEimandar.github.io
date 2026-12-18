@@ -282,7 +282,7 @@ struct Pipelines {
 }
 
 struct GpuMatrixGlyphAtlas {
-    _texture: texture::Texture,
+    texture: texture::Texture,
     bind_group: wgpu::BindGroup,
 }
 
@@ -316,14 +316,14 @@ impl GpuMatrixGlyphAtlas {
             &texture,
         );
         Ok(Self {
-            _texture: texture,
+            texture,
             bind_group,
         })
     }
 }
 
 struct GpuPortrait {
-    _texture: texture::Texture,
+    texture: texture::Texture,
     bind_group: wgpu::BindGroup,
     aspect_ratio: f32,
 }
@@ -351,7 +351,7 @@ impl GpuPortrait {
             &texture,
         );
         Ok(Self {
-            _texture: texture,
+            texture,
             bind_group,
             aspect_ratio,
         })
@@ -404,6 +404,20 @@ impl GpuTextMesh {
             cell_advance: mesh.cell_advance,
             links: Rc::new(mesh.links.clone()),
         }
+    }
+}
+
+// A browser returns a dropped texture's memory only when it next collects
+// garbage, so these hand theirs back as soon as they are replaced.
+impl Drop for GpuMatrixGlyphAtlas {
+    fn drop(&mut self) {
+        self.texture.texture.destroy();
+    }
+}
+
+impl Drop for GpuPortrait {
+    fn drop(&mut self) {
+        self.texture.texture.destroy();
     }
 }
 
@@ -707,16 +721,23 @@ impl Portfolio {
         );
     }
 
-    fn prepare_text_overlay(&mut self, context: &RenderContext) -> RenderResult<()> {
+    /// The terminal's text for the overlay, as (text, style, placement) items.
+    /// Empty when the current slide has nothing to show yet, so the overlay
+    /// never keeps the previous slide's text.
+    fn terminal_overlay_items(
+        &self,
+        context: &RenderContext,
+    ) -> Vec<(String, text::TextStyle, text::TextPlacement)> {
+        let mut items = Vec::new();
         let Some(slide) = self.timeline_slides.get(self.current_slide) else {
-            return Ok(());
+            return items;
         };
         let Some(text_mesh) = self
             .timeline_meshes
             .get(self.current_slide)
             .and_then(Option::as_ref)
         else {
-            return Ok(());
+            return items;
         };
         let reduced = REDUCED_MOTION.load(Ordering::Relaxed);
         let (view_projection, model) = self.terminal_transform(context);
@@ -740,7 +761,7 @@ impl Portfolio {
             max_columns,
             text_mesh.cell_advance,
         ) else {
-            return Ok(());
+            return items;
         };
 
         let typed_characters = if reduced {
@@ -769,20 +790,11 @@ impl Portfolio {
             white_layer.push('█');
         }
 
-        let copyright_layout =
-            copyright_overlay_layout(viewport, context.window.scale_factor() as f32);
-        let copyright_notice = self.copyright_notice.as_str();
-
-        let overlay = self
-            .text_overlay
-            .as_mut()
-            .ok_or_else(|| RenderError::message("terminal text overlay is not initialized"))?;
-        overlay.clear();
-        overlay.add_text(
-            &white_layer.into_iter().collect::<String>(),
+        items.push((
+            white_layer.into_iter().collect::<String>(),
             terminal_overlay_style(layout.font_size, layout.line_height, opacity, false),
             layout.placement,
-        );
+        ));
         for link in &slide.links {
             let visible_characters = typed_characters
                 .saturating_sub(link.start_character)
@@ -802,18 +814,124 @@ impl Portfolio {
             placement.width =
                 (link.end_column - link.start_column + 1) as f32 * layout.cell_advance;
             placement.height = layout.line_height * 1.25;
-            overlay.add_text(
-                &link_text,
+            items.push((
+                link_text,
                 terminal_overlay_style(layout.font_size, layout.line_height, opacity, true),
                 placement,
-            );
+            ));
+        }
+        items
+    }
+
+    fn prepare_text_overlay(&mut self, context: &RenderContext) -> RenderResult<()> {
+        let terminal_items = self.terminal_overlay_items(context);
+        let viewport = glam::Vec2::new(
+            context.surface_config.width as f32,
+            context.surface_config.height as f32,
+        );
+        let copyright_layout =
+            copyright_overlay_layout(viewport, context.window.scale_factor() as f32);
+        let overlay = self
+            .text_overlay
+            .as_mut()
+            .ok_or_else(|| RenderError::message("terminal text overlay is not initialized"))?;
+        overlay.clear();
+        for (text, style, placement) in terminal_items {
+            overlay.add_text(&text, style, placement);
         }
         overlay.add_text(
-            copyright_notice,
+            &self.copyright_notice,
             copyright_overlay_style(copyright_layout.font_size, copyright_layout.line_height),
             copyright_layout.placement,
         );
         overlay.prepare(context)
+    }
+
+    /// Creates a depth texture for the current surface size. The browser frees
+    /// a dropped texture only on garbage collection, and a full-screen depth
+    /// texture is tens of megabytes, so the old one is destroyed first.
+    fn replace_depth_texture(&mut self, context: &RenderContext) {
+        if let Some(previous) = self.depth.take() {
+            previous.texture.destroy();
+        }
+        self.depth = Some(texture::Texture::depth(
+            &context.device,
+            &context.surface_config,
+        ));
+    }
+
+    fn encode_frame(
+        &mut self,
+        context: &mut RenderContext,
+        view: &wgpu::TextureView,
+        encoder: &mut wgpu::CommandEncoder,
+    ) -> RenderResult<()> {
+        self.prepare_text_overlay(context)?;
+        let pipelines = self
+            .pipelines
+            .as_ref()
+            .ok_or_else(|| RenderError::message("portfolio pipelines are not initialized"))?;
+        let matrix_glyph_atlas = self
+            .matrix_glyph_atlas
+            .as_ref()
+            .ok_or_else(|| RenderError::message("matrix glyph atlas is not initialized"))?;
+        let text_bind_group = self
+            .text_bind_group
+            .as_ref()
+            .ok_or_else(|| RenderError::message("text bind group is not initialized"))?;
+        let portrait = self
+            .portrait
+            .as_ref()
+            .ok_or_else(|| RenderError::message("portrait texture is not initialized"))?;
+        let depth = self
+            .depth
+            .as_ref()
+            .ok_or_else(|| RenderError::message("depth texture is not initialized"))?;
+
+        let mut pass = render_pass::begin_color_depth(
+            encoder,
+            Some("portfolio matrix scene"),
+            view,
+            Some(&depth.view),
+            wgpu::Color::BLACK,
+            1.0,
+        );
+        pass.set_pipeline(&pipelines.matrix);
+        pass.set_bind_group(0, &matrix_glyph_atlas.bind_group, &[]);
+        pass.draw(0..3, 0..1);
+
+        if self.intro_time() >= MATRIX_INTRO_END - 0.2 {
+            pass.set_pipeline(&pipelines.portrait);
+            pass.set_bind_group(0, &portrait.bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+
+        if self.intro_time() >= TIMELINE_START - 0.1
+            && let Some(text_mesh) = self
+                .timeline_meshes
+                .get(self.current_slide)
+                .and_then(Option::as_ref)
+        {
+            pass.set_pipeline(&pipelines.text);
+            pass.set_bind_group(0, text_bind_group, &[]);
+            pass.set_vertex_buffer(0, text_mesh.vertex_buffer.slice(..));
+            pass.set_index_buffer(text_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..text_mesh.index_count, 0, 0..1);
+        }
+
+        drop(pass);
+        if let Some(text_overlay) = self.text_overlay.as_ref() {
+            let mut text_pass =
+                render_pass::begin_color_load(encoder, Some("WebGPU text overlay"), view);
+            text_overlay.render(&mut text_pass)?;
+        }
+        // Glyphon keeps every glyph it has drawn until the atlas is trimmed,
+        // so without this each new canvas size adds glyphs until it is full.
+        if let Some(text_overlay) = self.text_overlay.as_mut() {
+            text_overlay.trim();
+        }
+        self.has_encoded_frame = true;
+        Ok(())
     }
 
     fn dispatch_timeline_change(&self) {
@@ -1095,7 +1213,7 @@ impl Example for Portfolio {
             &matrix_layout,
             &matrix_uniform_buffer,
         )
-        .map_err(report_renderer_init_error)?;
+        .map_err(report_renderer_error)?;
         let text_bind_group = bind_group::uniform_bind_group(
             &context.device,
             Some("timeline text uniform bind group"),
@@ -1116,7 +1234,7 @@ impl Example for Portfolio {
                     &portrait_layout,
                     &portrait_uniform_buffer,
                 )
-                .map_err(report_renderer_init_error)?
+                .map_err(report_renderer_error)?
             }
         };
         dispatch_scene_progress(
@@ -1147,7 +1265,7 @@ impl Example for Portfolio {
                 header_height(),
             ),
         )
-        .map_err(report_renderer_init_error)?;
+        .map_err(report_renderer_error)?;
         dispatch_scene_progress(
             "timeline",
             76,
@@ -1155,12 +1273,9 @@ impl Example for Portfolio {
         );
         self.text_overlay = Some(
             text::TextOverlay::with_font_data(context, [FONT_BYTES.to_vec()])
-                .map_err(report_renderer_init_error)?,
+                .map_err(report_renderer_error)?,
         );
-        self.depth = Some(texture::Texture::depth(
-            &context.device,
-            &context.surface_config,
-        ));
+        self.replace_depth_texture(context);
         self.update_uniforms(context);
         dispatch_scene_progress(
             "timeline",
@@ -1174,10 +1289,13 @@ impl Example for Portfolio {
     }
 
     fn resize(&mut self, context: &mut RenderContext, _size: winit::dpi::PhysicalSize<u32>) {
-        self.depth = Some(texture::Texture::depth(
-            &context.device,
-            &context.surface_config,
-        ));
+        let unchanged = self.depth.as_ref().is_some_and(|depth| {
+            depth.size.width == context.surface_config.width
+                && depth.size.height == context.surface_config.height
+        });
+        if !unchanged {
+            self.replace_depth_texture(context);
+        }
         self.refresh_responsive_layout(context);
         self.update_uniforms(context);
     }
@@ -1213,11 +1331,15 @@ impl Example for Portfolio {
                 button: MouseButton::Left,
                 ..
             } => {
-                let is_visible_link = self
-                    .cursor_position
-                    .and_then(|screen| self.hit_test_link(context, screen))
-                    .is_some();
-                if !is_visible_link {
+                // In the browser the page's pointerup bridge alone decides
+                // between opening a link and the primary action, so the two
+                // can never disagree about one click.
+                if !cfg!(target_arch = "wasm32")
+                    && self
+                        .cursor_position
+                        .and_then(|screen| self.hit_test_link(context, screen))
+                        .is_none()
+                {
                     PRIMARY_ACTION_REQUEST.store(true, Ordering::Relaxed);
                 }
                 true
@@ -1237,7 +1359,7 @@ impl Example for Portfolio {
                 true
             }
             WindowEvent::CursorMoved { position, .. } => {
-                let screen = glam::Vec2::new(position.x as f32, position.y as f32);
+                let screen = canvas_position(context, position.x, position.y);
                 self.cursor_position = Some(screen);
                 self.update_hovered_link(context, screen);
                 true
@@ -1251,7 +1373,7 @@ impl Example for Portfolio {
                 true
             }
             WindowEvent::Touch(touch) => {
-                let screen = glam::Vec2::new(touch.location.x as f32, touch.location.y as f32);
+                let screen = canvas_position(context, touch.location.x, touch.location.y);
                 match touch.phase {
                     TouchPhase::Started => {
                         if self.touch_gesture.is_none() {
@@ -1279,7 +1401,9 @@ impl Example for Portfolio {
                             if travel.y.abs() >= swipe_threshold && travel.y.abs() > travel.x.abs()
                             {
                                 self.navigate(if travel.y < 0.0 { 1 } else { -1 });
-                            } else if self.hit_test_link(context, screen).is_none() {
+                            } else if !cfg!(target_arch = "wasm32")
+                                && self.hit_test_link(context, screen).is_none()
+                            {
                                 PRIMARY_ACTION_REQUEST.store(true, Ordering::Relaxed);
                             }
                         }
@@ -1373,67 +1497,11 @@ impl Example for Portfolio {
         view: &wgpu::TextureView,
         encoder: &mut wgpu::CommandEncoder,
     ) -> RenderResult<()> {
-        self.prepare_text_overlay(context)?;
-        let pipelines = self
-            .pipelines
-            .as_ref()
-            .ok_or_else(|| RenderError::message("portfolio pipelines are not initialized"))?;
-        let matrix_glyph_atlas = self
-            .matrix_glyph_atlas
-            .as_ref()
-            .ok_or_else(|| RenderError::message("matrix glyph atlas is not initialized"))?;
-        let text_bind_group = self
-            .text_bind_group
-            .as_ref()
-            .ok_or_else(|| RenderError::message("text bind group is not initialized"))?;
-        let portrait = self
-            .portrait
-            .as_ref()
-            .ok_or_else(|| RenderError::message("portrait texture is not initialized"))?;
-        let depth = self
-            .depth
-            .as_ref()
-            .ok_or_else(|| RenderError::message("depth texture is not initialized"))?;
-
-        let mut pass = render_pass::begin_color_depth(
-            encoder,
-            Some("portfolio matrix scene"),
-            view,
-            Some(&depth.view),
-            wgpu::Color::BLACK,
-            1.0,
-        );
-        pass.set_pipeline(&pipelines.matrix);
-        pass.set_bind_group(0, &matrix_glyph_atlas.bind_group, &[]);
-        pass.draw(0..3, 0..1);
-
-        if self.intro_time() >= MATRIX_INTRO_END - 0.2 {
-            pass.set_pipeline(&pipelines.portrait);
-            pass.set_bind_group(0, &portrait.bind_group, &[]);
-            pass.draw(0..3, 0..1);
-        }
-
-        if self.intro_time() >= TIMELINE_START - 0.1
-            && let Some(text_mesh) = self
-                .timeline_meshes
-                .get(self.current_slide)
-                .and_then(Option::as_ref)
-        {
-            pass.set_pipeline(&pipelines.text);
-            pass.set_bind_group(0, text_bind_group, &[]);
-            pass.set_vertex_buffer(0, text_mesh.vertex_buffer.slice(..));
-            pass.set_index_buffer(text_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..text_mesh.index_count, 0, 0..1);
-        }
-
-        drop(pass);
-        if let Some(text_overlay) = self.text_overlay.as_ref() {
-            let mut text_pass =
-                render_pass::begin_color_load(encoder, Some("WebGPU text overlay"), view);
-            text_overlay.render(&mut text_pass)?;
-        }
-        self.has_encoded_frame = true;
-        Ok(())
+        // Sib stops the event loop on an error without telling the page, so
+        // report it here: the page then shows its error panel and text
+        // timeline instead of a frozen canvas.
+        self.encode_frame(context, view, encoder)
+            .map_err(report_renderer_error)
     }
 }
 
@@ -2246,7 +2314,21 @@ fn watch_webgpu_validation_scope(scope: wgpu::ErrorScopeGuard) {
     });
 }
 
-fn report_renderer_init_error(error: RenderError) -> RenderError {
+/// A winit pointer position in the canvas's backing-store pixels, which is
+/// what the link hit test expects. In the browser winit scales CSS pixels by
+/// `devicePixelRatio`, while Sib sizes the canvas at no less than one device
+/// pixel per CSS pixel; the two differ when the page is zoomed out below 1.
+fn canvas_position(context: &RenderContext, x: f64, y: f64) -> glam::Vec2 {
+    let position = glam::Vec2::new(x as f32, y as f32);
+    let scale_factor = context.window.scale_factor() as f32;
+    if cfg!(target_arch = "wasm32") && scale_factor > 0.0 && scale_factor < 1.0 {
+        position / scale_factor
+    } else {
+        position
+    }
+}
+
+fn report_renderer_error(error: RenderError) -> RenderError {
     #[cfg(target_arch = "wasm32")]
     dispatch_renderer_error(&error.to_string());
     error

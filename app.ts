@@ -410,6 +410,18 @@ function handleSceneProgress(event: Event): void {
   }
 }
 
+async function hasWebGpuAdapter(gpu: { requestAdapter?: () => Promise<unknown> }): Promise<boolean> {
+  if (typeof gpu.requestAdapter !== "function") {
+    return false;
+  }
+  try {
+    return (await gpu.requestAdapter()) != null;
+  } catch (error) {
+    console.error("WebGPU adapter request failed:", error);
+    return false;
+  }
+}
+
 async function initialiseRenderer(): Promise<void> {
   if (redirectProductionToHttps()) {
     return;
@@ -429,10 +441,21 @@ async function initialiseRenderer(): Promise<void> {
   }
 
   const navigatorWithGpu = navigator as Navigator & {
-    gpu?: unknown;
+    gpu?: { requestAdapter?: () => Promise<unknown> };
   };
   if (!("gpu" in navigatorWithGpu) || !navigatorWithGpu.gpu) {
     showUnsupportedBrowser();
+    return;
+  }
+
+  // A browser can expose WebGPU and still offer no adapter, for example on a
+  // blocklisted GPU. The renderer cannot report that to the page, so ask first
+  // instead of showing the loader until the startup timeout.
+  if (!(await hasWebGpuAdapter(navigatorWithGpu.gpu))) {
+    showUnsupportedBrowser(
+      "No WebGPU graphics adapter is available.",
+      "This browser supports WebGPU but could not use this device's graphics hardware. Updating the browser or graphics driver, or turning on hardware acceleration, may help.",
+    );
     return;
   }
 

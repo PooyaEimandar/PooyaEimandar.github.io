@@ -92,6 +92,7 @@ const sharedGraph = [
     url: siteUrl,
     sameAs: [
       "https://github.com/PooyaEimandar",
+      "https://www.linkedin.com/in/pooyaeimandar/",
       "https://www.youtube.com/channel/UC5XZoDB5YHd07WSWeMAYyZQ",
     ],
     knowsAbout: ["Rust", "WebGPU", "Real-time graphics", "Game engines", "Cloud gaming"],
@@ -442,7 +443,10 @@ function renderTimelinePage(data: TimelineData): string {
   <meta name="twitter:image" content="https://pooya.ai/assets/images/social.png">
   <meta name="twitter:image:alt" content="Pooya Eimandar, technology entrepreneur and graphics engineer">
   <link rel="canonical" href="https://pooya.ai/timeline/">
-  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="../assets/css/site.css?build=__BUILD_ID__">
   <title>Pooya Eimandar's Timeline</title>
 ${renderStructuredData("  ", "timeline")}
 </head>

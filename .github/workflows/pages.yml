@@ -42,6 +42,9 @@ jobs:
           targets: wasm32-unknown-unknown
           components: clippy, rustfmt
 
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@v2
+
       - name: Refuse a committed portrait source
         run: test -z "$(git ls-files | grep -iE '\.jpe?g$' | grep -v '^assets/images/')"
 
@@ -56,8 +59,12 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
+      # A prebuilt binary, instead of compiling wasm-bindgen-cli on every run.
+      # Its version must match the wasm-bindgen crate in Cargo.lock.
       - name: Install the matching wasm-bindgen CLI
-        run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.129
 
       - name: Generate timelines and build the site
         run: ./build.sh --release

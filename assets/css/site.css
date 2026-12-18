@@ -1,7 +1,8 @@
 :root {
   --ink: #e8f4ec;
   --ink-muted: #91ad99;
-  --ink-faint: #587563;
+  /* At least 5:1 on the page's darkest backgrounds, for the small labels. */
+  --ink-faint: #668772;
   --matrix: #56ff8f;
   --matrix-bright: #c3ffd5;
   --matrix-dim: #1ba95a;
@@ -398,7 +399,7 @@ body[data-render-state="ready"] .scene-grid {
   padding: 0.7rem 0.5rem 0 0;
   border-top: 1px solid rgba(184, 255, 210, 0.09);
   color: var(--ink-faint);
-  font: 600 0.57rem/1.3 var(--mono);
+  font: 600 0.62rem/1.3 var(--mono);
   letter-spacing: 0.04em;
 }
 
@@ -413,7 +414,7 @@ body[data-render-state="ready"] .scene-grid {
 }
 
 .stage-index {
-  font-size: 0.55rem;
+  font-size: 0.6rem;
 }
 
 .unsupported-panel > p:last-child {
@@ -629,6 +630,11 @@ body.webgpu-active .timeline-copy {
   border-top: 1px solid rgba(125, 255, 170, 0.13);
 }
 
+/* A link to /timeline/#entry lands below the fixed header, not under it. */
+.timeline-group li[id] {
+  scroll-margin-top: calc(var(--header-height) + 1rem);
+}
+
 .timeline-group li:last-child {
   padding-bottom: 0;
 }
@@ -710,7 +716,8 @@ body.webgpu-active .timeline-copy {
   margin: 0.65rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: calc(1rem * var(--tl-scale));
+  /* The same size as the entry's text, so a link never outweighs it. */
+  font-size: calc(clamp(0.7rem, 1.15vw, 0.82rem) * var(--tl-scale));
 }
 
 .timeline-entry-links li {
@@ -784,7 +791,7 @@ body.webgpu-active .site-footer p {
   padding: 1.35rem var(--page-gutter);
   color: var(--ink-faint);
   background: #010503;
-  font: 500 0.63rem/1.4 var(--mono);
+  font: 500 0.7rem/1.4 var(--mono);
   letter-spacing: 0.04em;
 }
 
@@ -962,7 +969,7 @@ body.webgpu-active .site-footer {
   }
 
   .loader-stages li {
-    font-size: 0.52rem;
+    font-size: 0.6rem;
   }
 
   .timeline-copy {

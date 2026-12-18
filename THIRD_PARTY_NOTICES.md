@@ -3,11 +3,12 @@
 ## Sib render module
 
 This project depends on the `sib` render module at revision
-`960c39bcde152f50c87fa3926c8bc8ff53e2b5eb`.
+`0e023300e80c89bc6247f8ed7a9b498c7653a707`.
 
-Copyright © 2025 Pooya Eimandar. The pinned package revision declares the
-Apache License 2.0. Its license texts are available in the Sib repository:
-<https://github.com/PooyaEimandar/sib/tree/960c39bcde152f50c87fa3926c8bc8ff53e2b5eb>.
+Copyright © 2025 Pooya Eimandar. The pinned package revision is dual-licensed
+under the MIT License or the Apache License 2.0, at your option. Its license
+texts are available in the Sib repository:
+<https://github.com/PooyaEimandar/sib/tree/0e023300e80c89bc6247f8ed7a9b498c7653a707>.
 
 ## Fira Mono
 

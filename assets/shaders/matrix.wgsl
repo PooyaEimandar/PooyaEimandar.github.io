@@ -25,8 +25,18 @@ const PERSIAN_ATLAS_TEXELS: vec2<f32> = vec2<f32>(256.0, 128.0);
 const PERSIAN_GLYPH_RENDER_SCALE: f32 = 2.0;
 const MATRIX_SIGNAL_GLYPH_COUNT: u32 = 8u;
 
+// PCG integer hash. Unlike the usual fract(sin(x) * 43758.5) it stays exact
+// for large inputs: sin() is only guaranteed accurate near [-pi, pi], and
+// near the clock's wrap its argument reaches millions, where some mobile GPUs
+// repeat or freeze the glyph pattern.
+fn pcg_hash(input: u32) -> u32 {
+  let state = input * 747796405u + 2891336453u;
+  let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+
 fn hash11(value: f32) -> f32 {
-  return fract(sin(value * 127.1 + uniforms.timing.w) * 43758.5453123);
+  return f32(pcg_hash(bitcast<u32>(value) ^ pcg_hash(bitcast<u32>(uniforms.timing.w))) >> 8u) / 16777216.0;
 }
 
 fn persian_atlas_mask(cell: vec2<f32>, glyph: u32) -> f32 {
