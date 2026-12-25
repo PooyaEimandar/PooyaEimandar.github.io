@@ -404,7 +404,7 @@ fn is_link_line(line: &TerminalLine) -> bool {
     !line.links.is_empty()
 }
 
-/// Mobile wraps a long label over consecutive lines that share one URL.
+/// Wrapped labels occupy consecutive lines that share one URL.
 fn continues_link_label(previous: &TerminalLine, line: &TerminalLine) -> bool {
     matches!(
         (previous.links.as_slice(), line.links.as_slice()),
@@ -505,7 +505,7 @@ fn build_mobile_entry_lines(entry: &TimelineEntry) -> Vec<TerminalLine> {
         &terminal_ascii(&entry.text),
         MOBILE_MAX_TERMINAL_COLUMNS,
     );
-    append_mobile_link_lines(&mut lines, &entry.links);
+    append_link_lines(&mut lines, &entry.links, MOBILE_MAX_TERMINAL_COLUMNS);
     lines
 }
 
@@ -545,7 +545,7 @@ fn build_desktop_entry_lines(entry: &TimelineEntry) -> Vec<TerminalLine> {
     let mut lines = Vec::new();
     append_entry_heading(&mut lines, entry, "", MAX_TERMINAL_COLUMNS);
     append_wrapped_body(&mut lines, "| > ", &terminal_ascii(&entry.text));
-    append_link_lines(&mut lines, &entry.links);
+    append_link_lines(&mut lines, &entry.links, MAX_TERMINAL_COLUMNS);
     lines
 }
 
@@ -716,53 +716,43 @@ fn wrap_terminal_words(body: &str, max_columns: usize) -> Vec<String> {
     wrapped
 }
 
-fn append_link_lines(lines: &mut Vec<TerminalLine>, links: &[TimelineLink]) {
-    if links.is_empty() {
-        return;
-    }
+const LINK_CHROME_COLUMNS: usize = 4; // `@ [` + `]`
 
-    let prefix = "@ ";
-    let mut line = TerminalLine::plain(prefix);
+fn append_link_lines(lines: &mut Vec<TerminalLine>, links: &[TimelineLink], columns: usize) {
+    let label_columns = columns - LINK_CHROME_COLUMNS;
+    let mut line = TerminalLine::plain("@ ");
     for link in links {
         let label = terminal_ascii(&link.label);
-        let token = format!("[{label}]");
-        let separator = usize::from(!line.links.is_empty()) * 2;
-        if !line.links.is_empty()
-            && line.text.chars().count() + separator + token.chars().count() > MAX_TERMINAL_COLUMNS
-        {
-            lines.push(line);
-            line = TerminalLine::plain(prefix);
-        }
-        if !line.links.is_empty() {
-            line.text.push_str("  ");
-        }
-        let start_column = line.text.chars().count();
-        line.text.push_str(&token);
-        let end_column = line.text.chars().count();
-        line.links.push(LineLinkRange {
-            url: link.url.clone(),
-            start_column,
-            end_column,
-        });
-    }
-    lines.push(line);
-}
-
-fn append_mobile_link_lines(lines: &mut Vec<TerminalLine>, links: &[TimelineLink]) {
-    const LINK_CHROME_COLUMNS: usize = 4; // `@ [` + `]`
-    let label_columns = MOBILE_MAX_TERMINAL_COLUMNS - LINK_CHROME_COLUMNS;
-    for link in links {
-        for label in wrap_terminal_words(&terminal_ascii(&link.label), label_columns) {
-            let text = format!("@ [{label}]");
-            lines.push(TerminalLine {
-                links: vec![LineLinkRange {
-                    url: link.url.clone(),
-                    start_column: 2,
-                    end_column: text.chars().count(),
-                }],
-                text,
+        // Keep wrapped links on their own lines so pagination can keep the
+        // pieces together. Only desktop can share a line between short links.
+        let separate =
+            columns == MOBILE_MAX_TERMINAL_COLUMNS || label.chars().count() > label_columns;
+        for part in wrap_terminal_words(&label, label_columns) {
+            let token = format!("[{part}]");
+            if !line.links.is_empty()
+                && (separate || line.text.chars().count() + 2 + token.chars().count() > columns)
+            {
+                lines.push(line);
+                line = TerminalLine::plain("@ ");
+            }
+            if !line.links.is_empty() {
+                line.text.push_str("  ");
+            }
+            let start_column = line.text.chars().count();
+            line.text.push_str(&token);
+            line.links.push(LineLinkRange {
+                url: link.url.clone(),
+                start_column,
+                end_column: line.text.chars().count(),
             });
         }
+        if separate {
+            lines.push(line);
+            line = TerminalLine::plain("@ ");
+        }
+    }
+    if !line.links.is_empty() {
+        lines.push(line);
     }
 }
 
@@ -867,7 +857,14 @@ mod tests {
             .sections
             .iter()
             .flat_map(|section| &section.entries)
-            .map(|entry| entry.links.len())
+            .flat_map(|entry| &entry.links)
+            .map(|link| {
+                wrap_terminal_words(
+                    &terminal_ascii(&link.label),
+                    MAX_TERMINAL_COLUMNS - LINK_CHROME_COLUMNS,
+                )
+                .len()
+            })
             .sum::<usize>();
         assert_eq!(
             slides.iter().map(|slide| slide.links.len()).sum::<usize>(),
@@ -990,13 +987,47 @@ mod tests {
                 entry.id
             );
             for link in &entry.links {
-                let token = format!("[{}]", terminal_ascii(&link.label));
-                assert!(
-                    rebuilt_lines.iter().any(|line| line.contains(&token)),
-                    "desktop transcript omitted or truncated link token {token}"
-                );
+                for part in wrap_terminal_words(
+                    &terminal_ascii(&link.label),
+                    MAX_TERMINAL_COLUMNS - LINK_CHROME_COLUMNS,
+                ) {
+                    let token = format!("[{part}]");
+                    assert!(
+                        rebuilt_lines.iter().any(|line| line.contains(&token)),
+                        "desktop transcript omitted or truncated link token {token}"
+                    );
+                }
             }
         }
+    }
+
+    #[test]
+    fn long_desktop_links_wrap_without_losing_clickable_characters() {
+        let link = TimelineLink {
+            label: "WebGPU rendering and animation with real-time ray tracing".to_owned(),
+            url: "https://pooya.ai/webgpu/".to_owned(),
+        };
+        let mut lines = Vec::new();
+        append_link_lines(
+            &mut lines,
+            std::slice::from_ref(&link),
+            MAX_TERMINAL_COLUMNS,
+        );
+        let terminal = finish_terminal(lines);
+        assert!(
+            terminal
+                .text
+                .lines()
+                .all(|line| line.chars().count() <= MAX_TERMINAL_COLUMNS)
+        );
+        assert_eq!(terminal.links.len(), 2);
+        let mut labels = Vec::new();
+        for range in terminal.links {
+            assert_eq!(range.url, link.url);
+            let token = &terminal.text[range.start_character..range.end_character];
+            labels.push(token.strip_prefix('[').unwrap().strip_suffix(']').unwrap());
+        }
+        assert_eq!(labels.join(" "), link.label);
     }
 
     #[test]

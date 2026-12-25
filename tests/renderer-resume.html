@@ -43,13 +43,17 @@
 
       // Move away from the first slide to catch restoration that resets position.
       const firstCanvas = doc.getElementById('webgpu-canvas');
+      assert(firstCanvas.getBoundingClientRect().top === 0, 'Initial canvas outside scene');
       firstCanvas.dispatchEvent(new w.KeyboardEvent('keydown', {
-        key: 'End', code: 'End', bubbles: true,
+        key: 'End', code: 'End', bubbles: true, cancelable: true,
       }));
       firstCanvas.dispatchEvent(new w.KeyboardEvent('keyup', {
         key: 'End', code: 'End', bubbles: true,
       }));
-      await until(() => doc.getElementById('timeline-title').textContent.includes('Leadership'));
+      await until(() => {
+        const counter = doc.getElementById('timeline-year').textContent.match(/(\d+)\/(\d+)$/);
+        return counter && counter[1] === counter[2];
+      });
       const slide = doc.getElementById('timeline-year').textContent;
 
       for (let cycle = 1; cycle <= 3; cycle++) {
@@ -67,7 +71,12 @@
         assert(canvas.dataset.linkActivation === 'ready', `Cycle ${cycle}: pointer bridge missing`);
         assert(canvas.getBoundingClientRect().top === 0, `Cycle ${cycle}: canvas outside scene`);
         assert(doc.getElementById('timeline-year').textContent === slide, `Cycle ${cycle}: lost slide position`);
-        assert(doc.getElementById('timeline-copy').hasAttribute('inert'), `Cycle ${cycle}: fallback remained active`);
+        for (const id of ['about', 'timeline-copy']) {
+          const section = doc.getElementById(id);
+          assert(!section.inert && section.getBoundingClientRect().width > 1, `Cycle ${cycle}: inaccessible ${id}`);
+        }
+        const tab = new w.KeyboardEvent('keydown', {key: 'Tab', code: 'Tab', bubbles: true, cancelable: true});
+        assert(canvas.dispatchEvent(tab), `Cycle ${cycle}: canvas trapped Tab`);
       }
       result.textContent = 'PASS: three restores, one canvas, input bridge reconnected, slide preserved.';
     } catch (error) {

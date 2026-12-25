@@ -3,6 +3,15 @@
 
 <head>
   <meta charset="utf-8">
+  <script>
+    // GitHub Pages serves this page for legacy paths without a static redirect.
+    const path = location.pathname;
+    if (path === "/note" || path.startsWith("/note/")) {
+      const target = ("/notes" + path.slice("/note".length)).replace(/\/{2,}/g, "/");
+      const suffix = /\/$|\/[^/]+\.[^/]+$/.test(target) ? "" : "/";
+      location.replace(target + suffix + location.search + location.hash);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#020806">
   <meta name="color-scheme" content="dark">
@@ -26,6 +35,7 @@
       <a href="/">Home</a>
       <a href="/timeline/">Timeline</a>
       <a href="/notes/">Notes</a>
+      <a href="/webgpu/">WebGPU</a>
       <a href="https://github.com/sponsors/PooyaEimandar" target="_blank" rel="noopener noreferrer">Sponsor</a>
       <a href="/Pooya_Eimandar_CV.pdf" download>CV</a>
       <a href="mailto:mail@pooya.ai">Contact</a>

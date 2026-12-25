@@ -57,6 +57,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --lib -- -D warnings
           cargo test --locked
 
       # A prebuilt binary, instead of compiling wasm-bindgen-cli on every run.

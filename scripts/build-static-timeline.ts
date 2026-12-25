@@ -55,14 +55,11 @@ const websiteId = `${siteUrl}#website`;
 
 type PageKind = "home" | "timeline";
 
-// Deliberately not rendered as page copy. This Persian introduction exists so
-// search engines can associate both spellings of Pooya's name with a Persian
-// description of who he is; it ships, language-tagged beside the English one,
-// as `Person.description` in the JSON-LD of both pages instead of as hidden
-// text, which search engines discount.
-const persianIntroduction = "پویا ایماندار (پویا ایمان دار)، کارآفرین حوزهٔ فناوری در ایران و امارات و از بنیان‌گذاران پلی‌پاد، پلتفرم بازی ابری، است.";
-const englishIntroduction =
-  "Pooya Eimandar is a technology entrepreneur and graphics engineer. He co-founded PlayPod, the first cloud-gaming platform in Iran and the MENA, wrote DirectX 11.1 Game Programming, co-authored Integrating Rust, and develops Sib, an open-source Rust library for real-time streaming, networking, and WebGPU rendering.";
+const persianIntroduction = "پویا ایماندار (پویا ایمان دار) کارآفرین حوزهٔ فناوری در ایران و امارات متحدهٔ عربی است. او یکی از بنیان‌گذاران پلتفرم بازی ابری پلی‌پاد است.";
+const englishIntroduction = "Pooya Eimandar is a technology entrepreneur and graphics engineer in Iran and the UAE. He co-founded PlayPod and develops Sib, a Rust library for streaming and WebGPU.";
+const timelineTitle = "Pooya Eimandar’s Timeline | DirectX, PlayPod and WebGPU";
+const timelineDescription =
+  "Explore Pooya Eimandar’s career in graphics and cloud gaming, from writing DirectX 11.1 Game Programming to building PlayPod, Sib and Rust WebGPU examples.";
 
 // One graph for the whole site: every page, note, and tutorial that names
 // Pooya points at `personId`, so search engines see a single person.
@@ -93,7 +90,7 @@ const sharedGraph = [
     sameAs: [
       "https://github.com/PooyaEimandar",
       "https://www.linkedin.com/in/pooyaeimandar/",
-      "https://www.youtube.com/channel/UC5XZoDB5YHd07WSWeMAYyZQ",
+      "https://www.youtube.com/@WolfSource",
     ],
     knowsAbout: ["Rust", "WebGPU", "Real-time graphics", "Game engines", "Cloud gaming"],
   },
@@ -124,13 +121,22 @@ function pageStructuredData(kind: PageKind): object {
       name: "Pooya Eimandar — Technology Entrepreneur & Graphics Engineer",
       isPartOf: { "@id": websiteId },
       mainEntity: { "@id": personId },
+      description: englishIntroduction,
       inLanguage: "en",
     }
     : {
       "@type": "WebPage",
       "@id": `${siteUrl}timeline/#webpage`,
       url: `${siteUrl}timeline/`,
-      name: "Pooya Eimandar's Timeline",
+      name: timelineTitle,
+      description: timelineDescription,
+      breadcrumb: {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Pooya Eimandar", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Timeline", item: `${siteUrl}timeline/` },
+        ],
+      },
       isPartOf: { "@id": websiteId },
       about: { "@id": personId },
       inLanguage: "en",
@@ -178,15 +184,17 @@ function assertSafeId(value: unknown, label: string): string {
 }
 
 function validateUrl(value: unknown, label: string): string {
+  const raw = assertNonEmptyString(value, label);
   let url: URL;
   try {
-    url = new URL(assertNonEmptyString(value, label));
+    url = new URL(raw);
   } catch {
     throw new Error(`${label} must be an absolute URL.`);
   }
 
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new Error(`${label} uses an unsupported protocol: ${url.protocol}`);
+  // Both the canvas and its keyboard links require a literal HTTPS prefix.
+  if (!raw.startsWith("https://") || /\s/.test(raw) || url.username || url.password) {
+    throw new Error(`${label} must use HTTPS without whitespace or credentials.`);
   }
   return url.href;
 }
@@ -280,7 +288,10 @@ function renderLinks(links: TimelineLink[]): string {
 
   const items = links.map((link) => {
     const url = validateUrl(link.url, `Timeline link ${link.label}`);
-    return `                  <li><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a></li>`;
+    const local = url.startsWith(siteUrl);
+    const href = local ? url.slice(siteUrl.length - 1) : url;
+    const attributes = local ? "" : ' target="_blank" rel="noopener noreferrer"';
+    return `                  <li><a href="${escapeHtml(href)}"${attributes}>${escapeHtml(link.label)}</a></li>`;
   }).join("\n");
 
   return `
@@ -291,9 +302,7 @@ ${items}
 
 function validateEmbed(embed: unknown, label: string): void {
   assertObject(embed, label);
-  if (!validateUrl(embed.src, `${label} src`).startsWith("https:")) {
-    throw new Error(`${label} src must use https.`);
-  }
+  validateUrl(embed.src, `${label} src`);
   assertNonEmptyString(embed.title, `${label} title`);
   assertPixelSize(embed, label);
 }
@@ -339,8 +348,7 @@ function renderImages(entry: TimelineEntry, target: RenderTarget): string {
               </div>`;
 }
 
-// Only /timeline/ embeds: on the homepage the timeline is hidden behind the
-// WebGPU scene, where a frame would load for every visitor and never be seen.
+// Keep third-party players off the homepage while the renderer starts.
 function renderEmbeds(entry: TimelineEntry, target: RenderTarget): string {
   if (target !== "page" || entry.embeds === undefined) {
     return "";
@@ -413,7 +421,10 @@ ${sections}
 }
 
 function renderTimelinePage(data: TimelineData): string {
-  const { firstYear, lastYear } = timelineFacts(data);
+  const { firstYear, lastYear, milestoneCount } = timelineFacts(data);
+  const chapters = data.sections.map((section) =>
+    `          <a href="#${section.id}-title">${escapeHtml(section.title)}</a>`
+  ).join("\n");
   const sections = data.sections.map((section) => renderSection(section, "page")).join("\n\n");
 
   return `<!doctype html>
@@ -425,12 +436,12 @@ function renderTimelinePage(data: TimelineData): string {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#020806">
   <meta name="color-scheme" content="dark">
-  <meta name="description"
-    content="Pooya Eimandar's complete timeline across graphics, game engines, publishing, teaching, cloud gaming, and technology leadership.">
+  <meta name="description" content="${escapeHtml(timelineDescription)}">
+  <meta name="robots" content="max-image-preview:large">
   <meta name="author" content="Pooya Eimandar">
-  <meta property="og:type" content="profile">
-  <meta property="og:title" content="Pooya Eimandar's Timeline">
-  <meta property="og:description" content="Pooya Eimandar's milestones across graphics, games, publishing, teaching, and technology leadership.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${escapeHtml(timelineTitle)}">
+  <meta property="og:description" content="${escapeHtml(timelineDescription)}">
   <meta property="og:url" content="https://pooya.ai/timeline/">
   <meta property="og:site_name" content="Pooya Eimandar">
   <meta property="og:image" content="https://pooya.ai/assets/images/social.png">
@@ -438,16 +449,17 @@ function renderTimelinePage(data: TimelineData): string {
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Pooya Eimandar, technology entrepreneur and graphics engineer">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Pooya Eimandar's Timeline">
-  <meta name="twitter:description" content="Pooya Eimandar's milestones across graphics, games, publishing, teaching, and technology leadership.">
+  <meta name="twitter:title" content="${escapeHtml(timelineTitle)}">
+  <meta name="twitter:description" content="${escapeHtml(timelineDescription)}">
   <meta name="twitter:image" content="https://pooya.ai/assets/images/social.png">
   <meta name="twitter:image:alt" content="Pooya Eimandar, technology entrepreneur and graphics engineer">
   <link rel="canonical" href="https://pooya.ai/timeline/">
+  <link rel="alternate" type="application/atom+xml" title="Pooya's Notes" href="/notes/feed.xml">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="../assets/css/site.css?build=__BUILD_ID__">
-  <title>Pooya Eimandar's Timeline</title>
+  <title>${escapeHtml(timelineTitle)}</title>
 ${renderStructuredData("  ", "timeline")}
 </head>
 
@@ -462,6 +474,7 @@ ${renderStructuredData("  ", "timeline")}
     <nav class="primary-nav" aria-label="Primary navigation">
       <a href="/">Home</a>
       <a href="/notes/">Notes</a>
+      <a href="/webgpu/">WebGPU</a>
       <a href="https://github.com/sponsors/PooyaEimandar" target="_blank" rel="noopener noreferrer">Sponsor</a>
       <a href="/Pooya_Eimandar_CV.pdf" download>CV</a>
       <a href="mailto:mail@pooya.ai">Contact</a>
@@ -471,9 +484,15 @@ ${renderStructuredData("  ", "timeline")}
   <main id="timeline-content">
     <article class="timeline-copy" aria-labelledby="timeline-page-title">
       <header class="timeline-copy-header">
-        <p class="eyebrow">${firstYear} — ${lastYear}</p>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Pooya Eimandar</a> <span aria-hidden="true">/</span> <span aria-current="page">Timeline</span>
+        </nav>
         <h1 id="timeline-page-title">Pooya Eimandar&#39;s Timeline</h1>
-        <p>All milestones across graphics, games, publishing, teaching, technology leadership, and cloud platforms.</p>
+        <p>${milestoneCount} milestones from ${firstYear} to ${lastYear}, including his work on
+          <a href="#directx-book">DirectX</a>, <a href="#playpod">PlayPod</a> and <a href="#webgpu">WebGPU</a>.</p>
+        <nav class="timeline-chapters" aria-label="Timeline chapters">
+${chapters}
+        </nav>
       </header>
 
 ${sections}

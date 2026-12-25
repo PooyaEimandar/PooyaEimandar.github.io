@@ -18,6 +18,7 @@ interface WasmBindings {
   }) => Promise<unknown>;
   set_reduced_motion?: (reduced: boolean) => void;
   set_header_height?: (cssPixels: number) => void;
+  restore_timeline_position?: (entryId: string, line: number) => void;
   activate_timeline_link?: (x: number, y: number) => boolean;
   reveal_or_advance_timeline?: () => boolean;
 }
@@ -27,6 +28,8 @@ interface RendererErrorDetail {
 }
 
 interface TimelineChangeDetail {
+  entryId?: string;
+  line?: number;
   eyebrow?: string;
   heading?: string;
   description?: string;
@@ -45,8 +48,6 @@ const WASM_BINARY_PATH = "./pkg/pooya_portfolio_bg.wasm";
 const BUILD_ID = new URL(import.meta.url).searchParams.get("build") ?? "development";
 const RENDERER_TIMEOUT_MS = 30_000;
 const PRODUCTION_HOSTNAMES = new Set(["pooya.ai", "www.pooya.ai"]);
-const WEBGPU_UNAVAILABLE_MESSAGE =
-  "Welcome to website of Pooya Eimandar, it seems your browser doesn't support WebGPU, please update your browser or use another one.";
 
 function requiredElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -73,15 +74,16 @@ const unsupportedPanel = requiredElement<HTMLElement>("unsupported-panel");
 const unsupportedTitle = requiredElement<HTMLElement>("unsupported-title");
 const unsupportedMessage = requiredElement<HTMLElement>("unsupported-message");
 const errorPanel = requiredElement<HTMLElement>("error-panel");
-const errorMessage = requiredElement<HTMLElement>("error-message");
 const retryButton = requiredElement<HTMLButtonElement>("retry-button");
 const timelineEyebrow = requiredElement<HTMLElement>("timeline-year");
 const timelineTitle = requiredElement<HTMLElement>("timeline-title");
 const timelineDescription = requiredElement<HTMLElement>("timeline-description");
 const timelineEntries = requiredElement<HTMLElement>("timeline-entries");
 const timelineLinks = requiredElement<HTMLElement>("timeline-links");
-const timelineCopy = requiredElement<HTMLElement>("timeline-copy");
-const aboutSection = requiredElement<HTMLElement>("about");
+const experience = requiredElement<HTMLElement>("top");
+const timelineTranscript = requiredElement<HTMLElement>("timeline-transcript");
+const socialLinks = requiredElement<HTMLElement>("social-links");
+const footer = requiredElement<HTMLElement>("site-footer");
 const copyrightYear = requiredElement<HTMLTimeElement>("copyright-year");
 const siteHeader = document.querySelector<HTMLElement>(".site-header");
 
@@ -137,25 +139,6 @@ function startRendererTimeout(): void {
   }, RENDERER_TIMEOUT_MS);
 }
 
-// The scene covers the page's text, which stays in the document for search
-// engines; while it is out of view, its links leave the keyboard focus order.
-function setReadingCopyInert(inert: boolean): void {
-  for (const element of [aboutSection, timelineCopy]) {
-    element.toggleAttribute("inert", inert);
-  }
-}
-
-// Crawlers index the HTML, which the full-screen scene would clip out of view,
-// so they get the page a browser without WebGPU gets, minus the prompt to
-// change browsers.
-const CRAWLER_AGENT =
-  /googlebot|google-inspectiontool|bingbot|duckduckbot|yandex|baiduspider|applebot|petalbot|seznambot|slurp|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp/i;
-
-function showStaticPage(): void {
-  page.dataset.renderState = "static";
-  loaderPanel.hidden = true;
-}
-
 function handlePageHide(event: PageTransitionEvent): void {
   clearRendererTimeout();
   // The renderer library suspends on a persisted pagehide and creates a new
@@ -175,6 +158,7 @@ function handlePageShow(event: PageTransitionEvent): void {
   page.dataset.renderState = "loading";
   loaderPanel.hidden = false;
   errorPanel.hidden = true;
+  timelineTranscript.hidden = true;
   timelineLinks.hidden = true;
   updateLoadStage("matrix", 8, "Restoring the WebGPU timeline.");
   reportHeaderHeight();
@@ -183,18 +167,14 @@ function handlePageShow(event: PageTransitionEvent): void {
   startRendererTimeout();
 }
 
-function showUnsupportedBrowser(
-  title = "The signal could not start.",
-  message = WEBGPU_UNAVAILABLE_MESSAGE,
-): void {
+function showUnsupportedBrowser(title?: string, message?: string): void {
   clearRendererTimeout();
   page.dataset.renderState = "unsupported";
   page.classList.remove("webgpu-active");
-  setReadingCopyInert(false);
   loaderPanel.hidden = true;
   errorPanel.hidden = true;
-  unsupportedTitle.textContent = title;
-  unsupportedMessage.textContent = message;
+  if (title) unsupportedTitle.textContent = title;
+  if (message) unsupportedMessage.textContent = message;
   unsupportedPanel.hidden = false;
 }
 
@@ -219,14 +199,13 @@ function showRendererError(error: unknown): void {
   rendererReady = false;
   page.dataset.renderState = "error";
   page.classList.remove("webgpu-active");
-  setReadingCopyInert(false);
+  footer.append(socialLinks);
+  timelineTranscript.hidden = true;
   timelineLinks.hidden = true;
   loaderPanel.hidden = true;
   unsupportedPanel.hidden = true;
   errorPanel.hidden = false;
 
-  const detail = error instanceof Error ? error.message : "Unknown renderer error.";
-  errorMessage.textContent = `The accessible timeline is still available below. Technical detail: ${detail}`;
   console.error("WebGPU renderer failed to start:", error);
 }
 
@@ -296,7 +275,7 @@ function updateTimelineTranscript(detail: TimelineChangeDetail): void {
     anchor.textContent = link.label;
     return anchor;
   }));
-  timelineLinks.hidden = links.length === 0;
+  timelineLinks.hidden = !rendererReady || links.length === 0;
 }
 
 function applySystemMotionPreference(): void {
@@ -360,6 +339,7 @@ function installCanvasLinkActivation(): void {
 function handlePrimaryKeyboardAction(event: KeyboardEvent): void {
   if (
     !rendererReady
+    || experience.getBoundingClientRect().bottom <= (siteHeader?.offsetHeight ?? 0)
     || event.key !== "Enter"
     || event.repeat
     || event.defaultPrevented
@@ -373,7 +353,8 @@ function handlePrimaryKeyboardAction(event: KeyboardEvent): void {
   const target = event.target;
   if (
     target instanceof HTMLElement
-    && (target.isContentEditable || target.closest("a, button, input, select, textarea"))
+    && ((target !== page && !experience.contains(target))
+      || target.isContentEditable || target.closest("a, button, input, select, textarea"))
   ) {
     return;
   }
@@ -388,9 +369,8 @@ function handleRendererReady(): void {
   clearRendererTimeout();
   page.dataset.renderState = "ready";
   page.classList.add("webgpu-active");
-  // The live transcript above remains the accessible representation of the
-  // currently rendered WebGPU page.
-  setReadingCopyInert(true);
+  timelineTranscript.hidden = false;
+  experience.append(socialLinks);
   updateLoadStage("timeline", 100, "Pooya's timeline is ready.");
   loaderPanel.hidden = true;
   unsupportedPanel.hidden = true;
@@ -400,7 +380,26 @@ function handleRendererReady(): void {
 }
 
 function handleTimelineChange(event: Event): void {
-  updateTimelineTranscript((event as CustomEvent<TimelineChangeDetail>).detail ?? {});
+  const detail = (event as CustomEvent<TimelineChangeDetail>).detail ?? {};
+  updateTimelineTranscript(detail);
+  // Save the milestone on this history entry only. Slide numbers change
+  // when the same timeline is paginated for a different screen size.
+  const { entryId, line } = detail;
+  if (!entryId || line === undefined) return;
+  try {
+    history.replaceState({ ...history.state, pooyaTimeline: { entryId, line } }, "");
+  } catch {
+    // Browsers can restrict how often history is updated during quick swipes.
+  }
+}
+
+function restoreTimelinePosition(bindings: WasmBindings): void {
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (navigation?.type !== "back_forward") return;
+  const saved = history.state?.pooyaTimeline;
+  if (typeof saved?.entryId === "string" && Number.isSafeInteger(saved.line) && saved.line >= 0) {
+    bindings.restore_timeline_position?.(saved.entryId, saved.line);
+  }
 }
 
 function handleSceneProgress(event: Event): void {
@@ -427,11 +426,6 @@ async function initialiseRenderer(): Promise<void> {
     return;
   }
 
-  if (CRAWLER_AGENT.test(navigator.userAgent)) {
-    showStaticPage();
-    return;
-  }
-
   if (!window.isSecureContext) {
     showUnsupportedBrowser(
       "A secure connection is required.",
@@ -448,10 +442,14 @@ async function initialiseRenderer(): Promise<void> {
     return;
   }
 
-  // A browser can expose WebGPU and still offer no adapter, for example on a
-  // blocklisted GPU. The renderer cannot report that to the page, so ask first
-  // instead of showing the loader until the startup timeout.
-  if (!(await hasWebGpuAdapter(navigatorWithGpu.gpu))) {
+  // Include the adapter probe in the timeout. Some browsers expose WebGPU
+  // but never resolve the request when the graphics device is unavailable.
+  page.dataset.renderState = "loading";
+  loaderPanel.hidden = false;
+  startRendererTimeout();
+  const hasAdapter = await hasWebGpuAdapter(navigatorWithGpu.gpu);
+  if (page.dataset.renderState !== "loading") return;
+  if (!hasAdapter) {
     showUnsupportedBrowser(
       "No WebGPU graphics adapter is available.",
       "This browser supports WebGPU but could not use this device's graphics hardware. Updating the browser or graphics driver, or turning on hardware acceleration, may help.",
@@ -459,17 +457,12 @@ async function initialiseRenderer(): Promise<void> {
     return;
   }
 
-  page.dataset.renderState = "loading";
-  loaderPanel.hidden = false;
-  unsupportedPanel.hidden = true;
-  errorPanel.hidden = true;
   updateLoadStage("matrix", 8, "WebGPU detected. Establishing the matrix signal.");
-
-  startRendererTimeout();
 
   try {
     const moduleUrl = versionedRuntimeUrl(WASM_MODULE_PATH).href;
     const bindings = (await import(moduleUrl)) as WasmBindings;
+    if (page.dataset.renderState !== "loading") return;
     if (typeof bindings.default !== "function") {
       throw new Error("The generated WebAssembly module has no default initializer.");
     }
@@ -481,6 +474,7 @@ async function initialiseRenderer(): Promise<void> {
     // Exports throw until the module is initialized, and the header's resize
     // observer can fire before then.
     wasmBindings = bindings;
+    restoreTimelinePosition(bindings);
     applySystemMotionPreference();
     reportHeaderHeight();
   } catch (error) {
@@ -497,6 +491,15 @@ window.addEventListener("unhandledrejection", handleStartupRejection);
 window.addEventListener("keydown", handlePrimaryKeyboardAction);
 window.addEventListener("pagehide", handlePageHide);
 window.addEventListener("pageshow", handlePageShow);
+
+// winit cancels every keydown on its canvas. Let the browser handle Tab,
+// Shift+Tab and browser shortcuts, including on a canvas restored from history.
+experience.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLCanvasElement
+    && (event.key === "Tab" || event.ctrlKey || event.metaKey || event.altKey)) {
+    event.stopPropagation();
+  }
+}, { capture: true });
 
 retryButton.addEventListener("click", () => window.location.reload());
 motionQuery.addEventListener("change", applySystemMotionPreference);

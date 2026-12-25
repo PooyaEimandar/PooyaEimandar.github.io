@@ -74,6 +74,7 @@ if grep -rl '__BUILD_ID__' _site >/dev/null; then
   echo "A page in _site still has an unstamped __BUILD_ID__." >&2
   exit 1
 fi
+node scripts/build-note-redirects.ts
 cp assets/css/site.css _site/assets/css/
 cp assets/images/social.png _site/assets/images/
 for image_jpg in assets/images/*.jpg; do
@@ -116,9 +117,11 @@ sitemap_url() {
   printf '</sitemapindex>\n'
 } > _site/sitemap.xml
 # Page images in assets/images are the only JPEGs the site may publish.
-if find _site -type f \( -iname '*.jpeg' -o -iname '*.jpg' -o -iname '*.gltf' -o -iname '*.bin' -o -iname '*.wgsl' -o -iname '*.ttf' -o -iname '*.ktx' -o -iname '*.ts' \) ! -path '_site/assets/images/*' -print -quit | grep -q .; then
+if find _site -type f \( \( \( -iname '*.jpeg' -o -iname '*.jpg' \) ! -path '_site/assets/images/*' \) \
+  -o -iname '*.gltf' -o -iname '*.bin' -o -iname '*.wgsl' -o -iname '*.ttf' -o -iname '*.ktx' -o -iname '*.ts' \) -print -quit | grep -q .; then
   echo "Source files and embedded renderer inputs must not be deployed." >&2
   exit 1
 fi
 
+node --test tests/*.ts
 echo "Site build completed in _site/"

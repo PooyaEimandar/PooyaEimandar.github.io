@@ -16,11 +16,7 @@
   --page-gutter: clamp(1rem, 4vw, 4.5rem);
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --display: var(--mono);
-  /* Typographic scale for the timeline copy. The homepage keeps 1: there the
-     timeline is a fallback transcript behind the WebGPU scene. The standalone
-     page at /timeline/ is meant to be read, so it runs 1.5x larger. Every
-     timeline size below is multiplied by this, including the vw term of each
-     clamp(), so the fluid ramp keeps its shape and only its magnitude grows. */
+  /* The standalone timeline uses larger type for long-form reading. */
   --tl-scale: 1;
 }
 
@@ -53,13 +49,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-body.webgpu-active {
-  height: 100dvh;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
 body.webgpu-active .experience {
+  height: 100vh;
+  min-height: 100vh;
   height: 100dvh;
   min-height: 100dvh;
 }
@@ -179,7 +171,7 @@ a:hover {
 .experience {
   position: relative;
   isolation: isolate;
-  min-height: max(100svh, 44rem);
+  min-height: var(--header-height);
   overflow: clip;
   background: var(--void);
 }
@@ -194,6 +186,14 @@ a:hover {
 .scene {
   z-index: 0;
   background: var(--void);
+}
+
+/* winit appends and focuses the canvas before Rust moves it into .scene.
+   Keep that temporary node out of the document flow on startup and resume. */
+body[data-render-state] > canvas {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
 }
 
 #webgpu-canvas {
@@ -266,19 +266,32 @@ body[data-render-state="ready"] .scene-grid {
   color: var(--ink-faint);
 }
 
+/* Only reserve the full screen when the interactive timeline is running. */
+body[data-render-state="loading"] .experience {
+  min-height: 100dvh;
+  padding: calc(var(--header-height) + clamp(1rem, 6vh, 4rem)) var(--page-gutter) 2rem;
+}
+
+body:not([data-render-state="loading"]) .hero-intro,
+body:is([data-render-state="error"], [data-render-state="unsupported"]) .scene {
+  display: none;
+}
+
+body:is([data-render-state="error"], [data-render-state="unsupported"]) .experience {
+  padding: calc(var(--header-height) + 1.5rem) var(--page-gutter) 0;
+}
+
 .hero-intro {
-  position: absolute;
+  position: relative;
   z-index: 3;
-  top: calc(var(--header-height) + clamp(3rem, 10vh, 7rem));
-  left: var(--page-gutter);
-  width: min(52rem, calc(100vw - 2 * var(--page-gutter)));
+  max-width: 52rem;
+  margin-bottom: 1.5rem;
   padding: 1rem 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  transition: opacity 650ms ease, transform 650ms ease, visibility 650ms;
 }
 
-.hero-intro h1 {
+.hero-title {
   margin: 0;
   color: var(--ink);
   font: 600 clamp(1rem, 2vw, 1.35rem)/1.6 var(--mono);
@@ -286,13 +299,12 @@ body[data-render-state="ready"] .scene-grid {
   text-transform: none;
 }
 
-/* The prompt is decoration: kept out of the heading's text, which is the name. */
-.hero-intro h1::before {
+.hero-title::before {
   color: var(--matrix);
   content: "pooya@portfolio:~$ ";
 }
 
-.hero-intro h1::after {
+.hero-title::after {
   color: var(--matrix);
   content: " — ./timeline --realtime";
 }
@@ -313,18 +325,13 @@ body[data-render-state="ready"] .scene-grid {
 .loader-panel,
 .unsupported-panel,
 .error-panel {
-  position: absolute;
+  position: relative;
   z-index: 5;
-  top: calc(var(--header-height) + clamp(9rem, 27vh, 15rem));
-  right: auto;
-  bottom: auto;
-  left: var(--page-gutter);
-  width: min(42rem, calc(100vw - 2 * var(--page-gutter)));
+  max-width: 42rem;
   padding: clamp(1.25rem, 2.4vw, 2rem);
   border: 1px solid var(--line);
   background: var(--panel);
   box-shadow: none;
-  transition: opacity 420ms ease, transform 420ms ease, visibility 420ms;
 }
 
 .loader-panel::before,
@@ -424,6 +431,8 @@ body[data-render-state="ready"] .scene-grid {
 
 .unsupported-panel,
 .error-panel {
+  max-width: 55rem;
+  margin-inline: auto;
   border-color: rgba(255, 176, 129, 0.38);
 }
 
@@ -484,53 +493,46 @@ body[data-render-state="ready"] .scene-grid {
   white-space: nowrap !important;
 }
 
-/* Crawlers get the page without the scene: the intro flows into the page so
-   the About section and the timeline follow it instead of a screen of space. */
-body[data-render-state="static"] .experience {
-  min-height: 0;
-  padding: calc(var(--header-height) + 2rem) var(--page-gutter) 0;
-}
-
-body[data-render-state="static"] .hero-intro {
-  /* Relative, not static, so it still stacks above the scene's backdrop. */
-  position: relative;
-  top: auto;
-  left: auto;
-  width: auto;
-  max-width: 52rem;
-}
-
-body[data-render-state="ready"] .hero-intro,
-body[data-render-state="ready"] .loader-panel {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(1rem);
-  pointer-events: none;
-}
-
 .about {
-  position: relative;
-  z-index: 2;
-  padding: clamp(4rem, 8vw, 6rem) var(--page-gutter) 0;
-  color: var(--ink);
+  scroll-margin-top: var(--header-height);
+  padding: clamp(2rem, 5vw, 4rem) var(--page-gutter) 0;
   background: var(--void-soft);
 }
 
 .about > * {
-  max-width: 72rem;
+  max-width: 55rem;
   margin-inline: auto;
 }
 
-.about h2 {
+.about h1 {
   margin-block: 0 1rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.about h2 {
+  margin-block: 2rem 1rem;
   color: var(--matrix);
-  font: 600 clamp(0.95rem, 2vw, 1.2rem)/1.5 var(--mono);
+  font-size: clamp(1rem, 2vw, 1.2rem);
 }
 
 .about > p:not(.eyebrow) {
   margin-block: 0 1rem;
   color: var(--ink-muted);
-  font: 400 clamp(0.78rem, 1.3vw, 0.9rem)/1.8 var(--mono);
+  font: 400 clamp(0.9rem, 1.3vw, 1rem)/1.8 var(--mono);
+}
+
+.about > p[lang="fa"] {
+  font: 400 1.125rem/2 system-ui, sans-serif;
+}
+
+.back-to-scene {
+  display: none;
+}
+
+body.webgpu-active .back-to-scene {
+  display: block;
+  width: fit-content;
+  margin-top: 1rem;
 }
 
 .about a,
@@ -546,17 +548,18 @@ body[data-render-state="ready"] .loader-panel {
   background: var(--void-soft);
 }
 
-body.webgpu-active .timeline-copy {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  clip: rect(0 0 0 0) !important;
-  clip-path: inset(50%) !important;
-  border: 0 !important;
-  white-space: nowrap !important;
+body:not(.timeline-page) .timeline-copy {
+  padding-top: 4rem;
+}
+
+.breadcrumbs,
+.timeline-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 1rem;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
 }
 
 .timeline-copy-header {
@@ -586,6 +589,7 @@ body.webgpu-active .timeline-copy {
   display: grid;
   grid-template-columns: minmax(10rem, 0.3fr) minmax(0, 1fr);
   gap: 2rem 4vw;
+  overflow-wrap: anywhere;
   max-width: 72rem;
   margin: 0 auto clamp(4.5rem, 8vw, 7rem);
 }
@@ -631,7 +635,8 @@ body.webgpu-active .timeline-copy {
 }
 
 /* A link to /timeline/#entry lands below the fixed header, not under it. */
-.timeline-group li[id] {
+.timeline-group [id],
+.timeline-copy[id] {
   scroll-margin-top: calc(var(--header-height) + 1rem);
 }
 
@@ -768,21 +773,6 @@ body.webgpu-active .timeline-copy {
   word-break: break-word;
 }
 
-body.webgpu-active .about,
-body.webgpu-active .contact-panel,
-body.webgpu-active .site-footer p {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  clip: rect(0 0 0 0) !important;
-  clip-path: inset(50%) !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
 .site-footer {
   display: flex;
   align-items: center;
@@ -813,15 +803,15 @@ body.webgpu-active .site-footer p {
   gap: 0.5rem;
 }
 
-.site-footer .social-links a {
+.social-links a {
   display: flex;
   padding: 0.25rem;
   color: var(--ink-muted);
   transition: transform 160ms ease;
 }
 
-.site-footer .social-links a:hover,
-.site-footer .social-links a:focus-visible {
+.social-links a:hover,
+.social-links a:focus-visible {
   transform: scale(1.5);
 }
 
@@ -839,27 +829,11 @@ body.webgpu-active .site-footer p {
 
 /* The canvas draws the copyright line, so only the icons stay, at its right
    end. The offsets follow the renderer's copyright_overlay_layout. */
-body.webgpu-active .site-footer {
-  position: fixed;
-  z-index: 30;
+.experience .social-links {
+  position: absolute;
+  z-index: 5;
   right: calc(clamp(16px, 4vw, 48px) - 0.25rem);
   bottom: calc(clamp(18px, 2.8dvh, 32px) - 3px);
-  padding: 0;
-  background: none;
-}
-
-.noscript-message {
-  position: fixed;
-  z-index: 50;
-  right: 1rem;
-  bottom: 1rem;
-  left: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--danger);
-  color: var(--void);
-  background: var(--danger);
-  font: 700 0.75rem/1.5 var(--mono);
-  text-align: center;
 }
 
 @keyframes scan {
@@ -873,7 +847,7 @@ body.webgpu-active .site-footer {
   }
 
   .site-header {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     gap: 0.45rem 1rem;
     padding-bottom: 0.65rem;
@@ -894,27 +868,13 @@ body.webgpu-active .site-footer {
     display: none;
   }
 
-  .hero-intro {
-    top: calc(var(--header-height) + 3rem);
-    width: min(44rem, calc(100vw - 2 * var(--page-gutter)));
-  }
-
-  .hero-intro h1 {
+  .hero-title {
     font-size: clamp(0.9rem, 2.4vw, 1.2rem);
-  }
-
-  .loader-panel,
-  .unsupported-panel,
-  .error-panel {
-    top: calc(var(--header-height) + 10rem);
-    right: auto;
-    bottom: auto;
-    left: var(--page-gutter);
   }
 
   .timeline-copy-header,
   .timeline-group {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
 }
@@ -933,8 +893,11 @@ body.webgpu-active .site-footer {
     font-size: clamp(0.68rem, 3vw, 0.8rem);
   }
 
-  .experience {
-    min-height: max(100svh, 39rem);
+  .primary-nav {
+    justify-content: space-between;
+    gap: clamp(0.45rem, 1.5vw, 0.75rem);
+    font-size: clamp(0.58rem, 2.7vw, 0.68rem);
+    letter-spacing: 0.04em;
   }
 
   .scene-atmosphere {
@@ -943,12 +906,7 @@ body.webgpu-active .site-footer {
       linear-gradient(90deg, rgba(1, 5, 3, 0.24), transparent 80%);
   }
 
-  .hero-intro {
-    top: calc(var(--header-height) + 1.6rem);
-    width: calc(100% - 2rem);
-  }
-
-  .hero-intro h1 {
+  .hero-title {
     font-size: clamp(0.78rem, 3.6vw, 0.98rem);
   }
 
@@ -960,11 +918,6 @@ body.webgpu-active .site-footer {
   .loader-panel,
   .unsupported-panel,
   .error-panel {
-    top: calc(var(--header-height) + 9rem);
-    right: 1rem;
-    bottom: auto;
-    left: 1rem;
-    width: auto;
     padding: 1.1rem;
   }
 
@@ -1018,7 +971,7 @@ body.webgpu-active .site-footer {
 
   /* The centred copyright line is too wide to share, so the icons sit just
      above it. */
-  body.webgpu-active .site-footer {
+  .experience .social-links {
     bottom: calc(clamp(18px, 2.8dvh, 32px) + 16px);
   }
 }
@@ -1040,22 +993,13 @@ body.webgpu-active .site-footer {
     grid-column: 2;
     grid-row: 1;
     justify-self: end;
-    width: auto;
-  }
-
-  .hero-intro {
-    top: calc(var(--header-height) + 1.5rem);
-  }
-
-  .hero-summary {
-    margin-top: 1.4rem;
+    gap: clamp(0.5rem, 1.4vw, 1rem);
+    letter-spacing: 0.04em;
   }
 
   .loader-panel,
   .unsupported-panel,
   .error-panel {
-    top: calc(var(--header-height) + 8.5rem);
-    bottom: auto;
     padding: 1.15rem;
   }
 

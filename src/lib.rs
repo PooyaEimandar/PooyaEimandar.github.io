@@ -259,6 +259,7 @@ fn copyright_notice() -> String {
 
 #[cfg(target_arch = "wasm32")]
 thread_local! {
+    static HISTORY_POSITION: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
     static LINK_PICK_SNAPSHOT: RefCell<Option<LinkPickSnapshot>> = const { RefCell::new(None) };
 }
 
@@ -941,6 +942,7 @@ impl Portfolio {
         dispatch_timeline_event(
             self.current_slide,
             self.timeline_slides.len(),
+            (slide.primary_entry_id(), slide.source_line_start()),
             &slide.eyebrow,
             &slide.heading,
             &slide.summary,
@@ -1018,27 +1020,26 @@ impl Portfolio {
             timeline::load_slides()
         }
         .map_err(RenderError::message)?;
+        // A history traversal can create a new WASM instance. A cached page
+        // already has a live position, including its partial typing progress.
+        #[cfg(target_arch = "wasm32")]
+        let previous_position = previous_position.or_else(|| {
+            let (entry, line) = HISTORY_POSITION.with(RefCell::take)?;
+            if !slides.iter().any(|slide| slide.contains_entry(&entry)) {
+                return None;
+            }
+            self.elapsed = f64::from(TIMELINE_START + 0.42);
+            Some((entry, line, 1.0, 1.0))
+        });
         let current_slide = previous_position
             .as_ref()
-            .and_then(|(entry_id, source_line_start, _, _)| {
-                slides.iter().position(|slide| {
-                    slide.contains_entry(entry_id)
-                        && slide.source_line_start() == *source_line_start
-                })
-            })
-            .or_else(|| {
-                previous_position
-                    .as_ref()
-                    .and_then(|(entry_id, source_line_start, _, _)| {
-                        slides
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, slide)| slide.contains_entry(entry_id))
-                            .min_by_key(|(_, slide)| {
-                                slide.source_line_start().abs_diff(*source_line_start)
-                            })
-                            .map(|(index, _)| index)
-                    })
+            .and_then(|(entry, line, _, _)| {
+                slides
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, slide)| slide.contains_entry(entry))
+                    .min_by_key(|(_, slide)| slide.source_line_start().abs_diff(*line))
+                    .map(|(index, _)| index)
             })
             .unwrap_or(0);
         // Only the slide on screen gets its mesh here. `update` builds the
@@ -2382,6 +2383,7 @@ fn dispatch_renderer_ready(_slide_count: usize) {}
 fn dispatch_timeline_event(
     index: usize,
     count: usize,
+    (entry_id, line): (&str, usize),
     eyebrow: &str,
     heading: &str,
     summary: &str,
@@ -2400,6 +2402,8 @@ fn dispatch_timeline_event(
     for (key, value) in [
         ("index", wasm_bindgen::JsValue::from_f64(index as f64)),
         ("count", wasm_bindgen::JsValue::from_f64(count as f64)),
+        ("entryId", wasm_bindgen::JsValue::from_str(entry_id)),
+        ("line", wasm_bindgen::JsValue::from_f64(line as f64)),
         ("eyebrow", wasm_bindgen::JsValue::from_str(eyebrow)),
         ("heading", wasm_bindgen::JsValue::from_str(heading)),
         ("description", wasm_bindgen::JsValue::from_str(summary)),
@@ -2414,6 +2418,7 @@ fn dispatch_timeline_event(
 fn dispatch_timeline_event(
     _index: usize,
     _count: usize,
+    _position: (&str, usize),
     _eyebrow: &str,
     _heading: &str,
     _summary: &str,
@@ -2454,6 +2459,13 @@ pub fn run_portfolio() -> RenderResult<()> {
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn set_reduced_motion(reduced: bool) {
     REDUCED_MOTION.store(reduced, Ordering::Relaxed);
+}
+
+/// Called once while the new WebGPU device is being acquired after Back or Forward.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn restore_timeline_position(entry: String, line: usize) {
+    HISTORY_POSITION.with(|position| *position.borrow_mut() = Some((entry, line)));
 }
 
 /// Reports the page header's height in CSS pixels. The header covers the top
