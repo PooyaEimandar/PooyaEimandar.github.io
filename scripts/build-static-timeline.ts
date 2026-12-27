@@ -421,10 +421,7 @@ ${sections}
 }
 
 function renderTimelinePage(data: TimelineData): string {
-  const { firstYear, lastYear, milestoneCount } = timelineFacts(data);
-  const chapters = data.sections.map((section) =>
-    `          <a href="#${section.id}-title">${escapeHtml(section.title)}</a>`
-  ).join("\n");
+  const { firstYear, lastYear } = timelineFacts(data);
   const sections = data.sections.map((section) => renderSection(section, "page")).join("\n\n");
 
   return `<!doctype html>
@@ -474,7 +471,6 @@ ${renderStructuredData("  ", "timeline")}
     <nav class="primary-nav" aria-label="Primary navigation">
       <a href="/">Home</a>
       <a href="/notes/">Notes</a>
-      <a href="/webgpu/">WebGPU</a>
       <a href="https://github.com/sponsors/PooyaEimandar" target="_blank" rel="noopener noreferrer">Sponsor</a>
       <a href="/Pooya_Eimandar_CV.pdf" download>CV</a>
       <a href="mailto:mail@pooya.ai">Contact</a>
@@ -484,15 +480,9 @@ ${renderStructuredData("  ", "timeline")}
   <main id="timeline-content">
     <article class="timeline-copy" aria-labelledby="timeline-page-title">
       <header class="timeline-copy-header">
-        <nav class="breadcrumbs" aria-label="Breadcrumb">
-          <a href="/">Pooya Eimandar</a> <span aria-hidden="true">/</span> <span aria-current="page">Timeline</span>
-        </nav>
+        <p class="eyebrow">${firstYear} — ${lastYear}</p>
         <h1 id="timeline-page-title">Pooya Eimandar&#39;s Timeline</h1>
-        <p>${milestoneCount} milestones from ${firstYear} to ${lastYear}, including his work on
-          <a href="#directx-book">DirectX</a>, <a href="#playpod">PlayPod</a> and <a href="#webgpu">WebGPU</a>.</p>
-        <nav class="timeline-chapters" aria-label="Timeline chapters">
-${chapters}
-        </nav>
+        <p>All milestones across graphics, games, publishing, teaching, technology leadership, and cloud platforms.</p>
       </header>
 
 ${sections}

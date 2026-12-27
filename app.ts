@@ -82,8 +82,6 @@ const timelineEntries = requiredElement<HTMLElement>("timeline-entries");
 const timelineLinks = requiredElement<HTMLElement>("timeline-links");
 const experience = requiredElement<HTMLElement>("top");
 const timelineTranscript = requiredElement<HTMLElement>("timeline-transcript");
-const socialLinks = requiredElement<HTMLElement>("social-links");
-const footer = requiredElement<HTMLElement>("site-footer");
 const copyrightYear = requiredElement<HTMLTimeElement>("copyright-year");
 const siteHeader = document.querySelector<HTMLElement>(".site-header");
 
@@ -170,7 +168,6 @@ function handlePageShow(event: PageTransitionEvent): void {
 function showUnsupportedBrowser(title?: string, message?: string): void {
   clearRendererTimeout();
   page.dataset.renderState = "unsupported";
-  page.classList.remove("webgpu-active");
   loaderPanel.hidden = true;
   errorPanel.hidden = true;
   if (title) unsupportedTitle.textContent = title;
@@ -198,8 +195,6 @@ function showRendererError(error: unknown): void {
   clearRendererTimeout();
   rendererReady = false;
   page.dataset.renderState = "error";
-  page.classList.remove("webgpu-active");
-  footer.append(socialLinks);
   timelineTranscript.hidden = true;
   timelineLinks.hidden = true;
   loaderPanel.hidden = true;
@@ -339,7 +334,6 @@ function installCanvasLinkActivation(): void {
 function handlePrimaryKeyboardAction(event: KeyboardEvent): void {
   if (
     !rendererReady
-    || experience.getBoundingClientRect().bottom <= (siteHeader?.offsetHeight ?? 0)
     || event.key !== "Enter"
     || event.repeat
     || event.defaultPrevented
@@ -368,9 +362,7 @@ function handleRendererReady(): void {
   rendererSuspended = false;
   clearRendererTimeout();
   page.dataset.renderState = "ready";
-  page.classList.add("webgpu-active");
   timelineTranscript.hidden = false;
-  experience.append(socialLinks);
   updateLoadStage("timeline", 100, "Pooya's timeline is ready.");
   loaderPanel.hidden = true;
   unsupportedPanel.hidden = true;

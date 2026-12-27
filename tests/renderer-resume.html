@@ -37,6 +37,16 @@
       await until(() => frame.contentDocument?.body?.dataset.renderState === 'ready');
       w = frame.contentWindow;
       const doc = frame.contentDocument;
+      function checkLandingPage() {
+        const root = doc.documentElement;
+        assert(root.scrollHeight <= root.clientHeight && w.scrollY === 0, 'Homepage scrolls below the scene');
+        for (const id of ['about', 'timeline-copy', 'contact']) {
+          assert(!doc.getElementById(id).getClientRects().length, `Unexpected section beneath the canvas: ${id}`);
+        }
+        assert(!doc.getElementById('timeline-transcript').hidden, 'Missing screen reader transcript');
+        assert(doc.querySelector('.social-links').getClientRects().length, 'Missing social links');
+      }
+      checkLandingPage();
       let readyEvents = 0;
       onReady = () => { readyEvents++; };
       w.addEventListener('pooya:renderer-ready', onReady);
@@ -71,10 +81,7 @@
         assert(canvas.dataset.linkActivation === 'ready', `Cycle ${cycle}: pointer bridge missing`);
         assert(canvas.getBoundingClientRect().top === 0, `Cycle ${cycle}: canvas outside scene`);
         assert(doc.getElementById('timeline-year').textContent === slide, `Cycle ${cycle}: lost slide position`);
-        for (const id of ['about', 'timeline-copy']) {
-          const section = doc.getElementById(id);
-          assert(!section.inert && section.getBoundingClientRect().width > 1, `Cycle ${cycle}: inaccessible ${id}`);
-        }
+        checkLandingPage();
         const tab = new w.KeyboardEvent('keydown', {key: 'Tab', code: 'Tab', bubbles: true, cancelable: true});
         assert(canvas.dispatchEvent(tab), `Cycle ${cycle}: canvas trapped Tab`);
       }

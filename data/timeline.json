@@ -578,12 +578,8 @@
           "text": "Built a collection of Rust/WebGPU examples based on Sib's render module, adapting Sascha Willems' Vulkan samples for native applications and WebAssembly.",
           "links": [
             {
-              "label": "Rust WebGPU examples",
+              "label": "WebGPU",
               "url": "https://pooya.ai/webgpu/"
-            },
-            {
-              "label": "Porting Vulkan samples",
-              "url": "https://pooya.ai/notes/my-webgpu-examples/"
             }
           ]
         },

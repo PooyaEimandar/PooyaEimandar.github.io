@@ -44,15 +44,35 @@ for (const path of pages) {
     assert.deepEqual(descriptions, [page.description, page.description, page.description]);
     if (path === "/") {
       assert.equal(page.mainEntity["@id"], person["@id"]);
-      const about = html.match(/<section class="about"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-      assert.ok(about);
-      for (const name of [person.name, ...person.alternateName]) assert.ok(about.includes(name), name);
+      assert.equal(person.name, "Pooya Eimandar");
+      assert.ok(html.includes('<h1 id="hero-title">' + person.name + '</h1>'));
+      assert.deepEqual(person.alternateName, ["Pooya Imandar", "پویا ایماندار", "پویا ایمان دار"]);
     } else {
       assert.equal(page.about["@id"], person["@id"]);
       assert.equal(page.breadcrumb.itemListElement.at(-1).item, canonical);
     }
   });
 }
+
+test("the sitemap associates the published cover images with the timeline", () => {
+  const xml = read("sitemap-pages.xml");
+  assert.ok(xml.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'));
+  const entry = xml.split("<url>").find(item => item.includes("<loc>" + origin + "/timeline/</loc>"));
+  assert.ok(entry);
+  const images = Array.from(entry.matchAll(/<image:loc>([^<]+)<\/image:loc>/g), m => m[1]);
+  const expected = Array.from(read("timeline/index.html").matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g), m =>
+    new URL(m[1]!, origin + "/timeline/").href);
+  assert.ok(expected.length > 0);
+  assert.deepEqual(images.sort(), [...new Set(expected)].sort());
+  assert.equal(xml.match(/<image:loc>/g)?.length, images.length);
+});
+
+test("the homepage keeps its original navigation", () => {
+  const nav = read("index.html").match(/<nav class="primary-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(nav);
+  assert.deepEqual(Array.from(nav.matchAll(/<a\b[^>]*>([^<]+)<\/a>/g), m => m[1]),
+    ["Timeline", "Notes", "Sponsor", "CV", "Contact"]);
+});
 
 test("published links, fragments and assets resolve without JavaScript", () => {
   for (const path of [...pages, "/404.html"]) {

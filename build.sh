@@ -99,11 +99,19 @@ sitemap_url() {
   if [ -n "$page_lastmod" ]; then
     printf '    <lastmod>%s</lastmod>\n' "$page_lastmod"
   fi
+  # Only list the JPEGs used by this page's <picture> elements. The WebP
+  # sources are alternate encodings of the same book covers.
+  for image in assets/images/*.jpg; do
+    [ -f "$image" ] || continue
+    if grep -Fq "src=\"../$image\"" "_site/$1"; then
+      printf '    <image:image><image:loc>https://pooya.ai/%s</image:loc></image:image>\n' "$image"
+    fi
+  done
   printf '  </url>\n'
 }
 {
   printf '<?xml version="1.0" encoding="UTF-8"?>\n'
-  printf '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+  printf '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
   sitemap_url "https://pooya.ai/" index.html data/timeline.json
   sitemap_url "https://pooya.ai/timeline/" timeline/index.html data/timeline.json
   printf '</urlset>\n'

@@ -20,8 +20,9 @@ npm ci
 it in the Rust/WebGPU renderer and generates both the semantic homepage copy
 and the crawlable `/timeline/` page from the same data.
 
-The profile and written timeline remain available with or without WebGPU.
-Use the About link to read them below the interactive scene. After editing
+The interactive homepage fills one viewport. The profile and written
+timeline appear as a fallback when JavaScript or WebGPU is unavailable.
+The Timeline menu opens the standalone page on any device. After editing
 the timeline or structured data, run `npm run build:timeline` and commit
 both generated HTML files alongside the source changes.
 
