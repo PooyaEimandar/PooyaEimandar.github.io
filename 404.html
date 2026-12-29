@@ -5,9 +5,11 @@
   <meta charset="utf-8">
   <script>
     // GitHub Pages serves this page for legacy paths without a static redirect.
+    // Its paths are case-sensitive: PR3 is served at /PR3/ only.
     const path = location.pathname;
-    if (path === "/note" || path.startsWith("/note/")) {
-      const target = ("/notes" + path.slice("/note".length)).replace(/\/{2,}/g, "/");
+    const moved = path.replace(/^\/note(?=\/|$)/, "/notes").replace(/^\/pr3(?=\/|$)/i, "/PR3");
+    if (moved !== path) {
+      const target = moved.replace(/\/{2,}/g, "/");
       const suffix = /\/$|\/[^/]+\.[^/]+$/.test(target) ? "" : "/";
       location.replace(target + suffix + location.search + location.hash);
     }

@@ -37,7 +37,7 @@ test("old note pages keep query strings and anchors and have a no-script redirec
   }
 });
 
-test("only the exact /note prefix is redirected on the custom 404 page", () => {
+test("of the notes, only the exact /note prefix is redirected on the custom 404 page", () => {
   const html = readFileSync(join(site, "404.html"), "utf8");
   assert.equal(destination(html, "/note"), "/notes/");
   assert.equal(destination(html, "/note/?q=rust"), "/notes/?q=rust");
@@ -47,6 +47,18 @@ test("only the exact /note prefix is redirected on the custom 404 page", () => {
   assert.equal(destination(html, "/note//tags//rust/"), "/notes/tags/rust/");
   assert.equal(destination(html, "/note//example.com"), "/notes/example.com");
   for (const path of ["/", "/notes/", "/notes/missing/", "/notebook/", "/timeline/note/", "/404.html"]) {
+    assert.equal(destination(html, path), undefined);
+  }
+});
+
+test("PR3 opens whatever the case of its address", () => {
+  const html = readFileSync(join(site, "404.html"), "utf8");
+  assert.equal(destination(html, "/pr3"), "/PR3/");
+  assert.equal(destination(html, "/pr3/nightly"), "/PR3/nightly/");
+  assert.equal(destination(html, "/Pr3/nightly/?a=1#top"), "/PR3/nightly/?a=1#top");
+  assert.equal(destination(html, "/pr3/nightly/build.json"), "/PR3/nightly/build.json");
+  // A page PR3 does not have must not send the visitor round in circles.
+  for (const path of ["/PR3/", "/PR3/missing/", "/pr3x/", "/notes/pr3/"]) {
     assert.equal(destination(html, path), undefined);
   }
 });
