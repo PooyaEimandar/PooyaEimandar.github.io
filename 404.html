@@ -19,8 +19,167 @@
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/css/site.css?build=__BUILD_ID__">
+  <link rel="stylesheet" href="/assets/css/site.css?build=__BUILD_ID__"
+    onerror="if (location.protocol === 'file:') { this.onerror = null; this.href = './assets/css/site.css'; }">
   <title>Page not found | Pooya Eimandar</title>
+  <style>
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    .site-header {
+      position: relative;
+    }
+
+    #not-found {
+      --space: clamp(0rem, 8vh - 2.5rem, 1rem);
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      padding: calc(0.5rem + var(--space)) var(--page-gutter);
+      text-align: center;
+    }
+
+    /* The same 32 isolated Vazirmatn letters as scripts/build-persian-glyph-atlas.sh.
+       SIL OFL 1.1, assets/fonts/Vazirmatn-LICENSE.txt. Subset with hb-subset
+       --text=ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی --layout-features='' --no-hinting --name-IDs=0,1,2,3,4,5,6,13,14 */
+    @font-face {
+      font-family: "Vazirmatn Matrix";
+      src: url(data:font/ttf;base64,AAEAAAAOAIAAAwBgR0RFRgCNAJoAAAF4AAAAKEdQT1NEdEx1AAAA9AAAAB5HU1VC25T8kwAAAdgAAAA6T1MvMm4kX5YAAAJsAAAAYGNtYXAhbSE4AAACzAAAAHxnYXNwAAAAEAAAAOwAAAAIZ2x5ZjXI77sAAAcoAAALSmhlYWQXFi5rAAABoAAAADZoaGVhD78D+QAAAVQAAAAkaG10eOKEDHMAAANIAAAArGxvY2EyeDTmAAACFAAAAFhtYXhwAE0A8wAAARQAAAAgbmFtZUqKZkMAAAP0AAADMnBvc3T9KQBkAAABNAAAACAAAQAB//8ADwABAAAACgAcABwAAURGTFQACAAEAAAAAP//AAAAAAAAAAEAAAArAJQAFgBdAAYAAQAAAAAAAAAAAAAAAAAFAAEAAwAAAAAAAP0mAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAINPu0AAALxvwn/FMLYQABAAAAAAAAAAAAAAAAAAAAKwABAAAADAAAAAAAAAACAAQABgAfAAEAIwAlAAEAJwAoAAEAKgAqAAEAAQAAACEAxZTF8uJfDzz1AAMIAAAAAADRff30AAAAAN7Y5rr8J/uKC2EIcwAAAAYAAgAAAAAAAAABAAAACgA4ADgABURGTFQAJGFyYWIAIGN5cmwAIGdyZWsAIGxhdG4AIAAAAAAABAAAAAD//wAAAAAAAAAAAAAAFQAxAE4AWwBpAHcAgwCPAJsApwDoAPQBFAEgATwBSAGoAbQCCwIXAkgCVAKdAqkCtQLBAugDKwM3A2UDmwPjBBYEYQRtBMQE0AUgBV8FawWdBaUABASHAZAABQAABTMFmQAAAR4FMwWZAAAD1wBmAhIAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAICAgIADABicGzAg0+7QAAAiYBRQAAABBIAgAAAQ6BmYAAAAgAAQAAAACAAAAAwAAABQAAwABAAAAFAAEAGgAAAAWABAAAwAGBigGOgZCBkgGfgaGBpgGqQavBsz//wAABicGKgZBBkQGfgaGBpgGqQavBsz///nf+d752PnX+aX5nvmN+X75efleAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4wAZAIF/9ACEP/NAhD/zQDF/88DE/++AdsAmQb/AGMG/wBjBv8AYwVaAFsFWgBbBVoAWwPUAGMD1ABjAr3/9AK9//QJdABjCXQAYwn7AGMJ+wBjBewAYwXsAGME8wBjBPMAYwbvAGMFigBjBR4AYwTCAGMFagBjA7oAYwOOAGMFpQBjBv8AYwWKAGMG/wBjBVoAWwK9//QG7wBjBwEAYwcBAGMFagBjBaUAYwAAAAkAcgADAAEECQAAAK4CEgADAAEECQABABICAAADAAEECQACAA4B8gADAAEECQADADoBuAADAAEECQAEACIBlgADAAEECQAFABwBegADAAEECQAGACIBWAADAAEECQANASIANgADAAEECQAOADYAAABoAHQAdABwAHMAOgAvAC8AcwBjAHIAaQBwAHQAcwAuAHMAaQBsAC4AbwByAGcALwBPAEYATABUAGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAGkAcwAgAGwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuACAAVABoAGkAcwAgAGwAaQBjAGUAbgBzAGUAIABpAHMAIABhAHYAYQBpAGwAYQBiAGwAZQAgAHcAaQB0AGgAIABhACAARgBBAFEAIABhAHQAOgAgAGgAdAB0AHAAcwA6AC8ALwBzAGMAcgBpAHAAdABzAC4AcwBpAGwALgBvAHIAZwAvAE8ARgBMAFYAYQB6AGkAcgBtAGEAdABuAC0AUgBlAGcAdQBsAGEAcgBWAGUAcgBzAGkAbwBuACAAMwAzAC4AMAAwADMAVgBhAHoAaQByAG0AYQB0AG4AIABSAGUAZwB1AGwAYQByADMAMwAuADAAMAAzADsAIAAgACAAIAA7AFYAYQB6AGkAcgBtAGEAdABuAC0AUgBlAGcAdQBsAGEAcgBSAGUAZwB1AGwAYQByAFYAYQB6AGkAcgBtAGEAdABuAEMAbwBwAHkAcgBpAGcAaAB0ACAAMgAwADEANQAgAFQAaABlACAAVgBhAHoAaQByAG0AYQB0AG4AIABQAHIAbwBqAGUAYwB0ACAAQQB1AHQAaABvAHIAcwAgACgAaAB0AHQAcABzADoALwAvAGcAaQB0AGgAdQBiAC4AYwBvAG0ALwByAGEAcwB0AGkAawBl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) format("truetype");
+    }
+
+    .error-art {
+      width: min(100%, 38rem, clamp(10rem, 100vh - 10rem, 78vh));
+      height: auto;
+      color: var(--matrix);
+      user-select: none;
+    }
+
+    #code text {
+      font-family: "Vazirmatn Matrix", sans-serif;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+    }
+
+    .rain rect {
+      width: 20px;
+      height: 180px;
+      transform: translateY(calc(var(--row) * 18px - 180px));
+    }
+
+    /* Keep the letters clear of the binary digits at either size. */
+    .number {
+      transform: translate(102px, 46px) scale(1.1);
+    }
+
+    .error-art > .number {
+      filter: drop-shadow(0 0 2px rgba(255, 226, 0, 0.85))
+              drop-shadow(0 0 7px rgba(255, 195, 0, 0.65));
+    }
+
+    @media (max-width: 550px) {
+      .number { transform: translate(66px, 31px) scale(1.3); }
+    }
+
+    #streams rect {
+      width: 8px;
+      height: 320px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* Change the letters in place as the brighter heads move down the grid. */
+      #letters rect { animation: cycle 2.8s steps(14) infinite; }
+      #letters rect:last-child { animation-duration: 2.1s; }
+
+      .rain rect {
+        --period: 5s;
+        animation: rain var(--period) linear infinite;
+        animation-delay: calc(var(--period) * var(--row) / -24);
+      }
+
+      .rain rect:nth-child(3n) { --period: 3.5s; }
+      .rain rect:nth-child(3n + 1) { --period: 6.5s; }
+
+      #binary rect { animation: fall 2.8s steps(16) infinite; }
+      #binary rect:nth-child(2) { animation-duration: 2.3s; }
+      #streams rect { animation: fall 2.4s linear infinite; }
+      #streams rect:nth-child(3n) { animation-duration: 1.8s; }
+      #streams rect:nth-child(3n + 1) { animation-duration: 3.2s; }
+    }
+
+    @keyframes cycle {
+      to { transform: translateY(-280px); }
+    }
+
+    @keyframes rain {
+      from { transform: translateY(-180px); }
+      to { transform: translateY(252px); }
+    }
+
+    @keyframes fall {
+      to { transform: translateY(160px); }
+    }
+
+    #not-found .timeline-copy-header {
+      margin: var(--space) 0 0;
+      padding: 0;
+      border: 0;
+      text-wrap: balance;
+    }
+
+    #not-found .recovery-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0 1.5em;
+      margin-top: var(--space);
+    }
+
+    .recovery-links a {
+      padding-block: 0.25em;
+      white-space: nowrap;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--line);
+      padding-bottom: max(1.35rem, env(safe-area-inset-bottom));
+    }
+
+    @media (max-width: 510px) {
+      #not-found .recovery-links {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+        column-gap: 1em;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .primary-nav {
+        justify-content: space-between;
+        gap: 0.4rem;
+        letter-spacing: 0.05em;
+      }
+    }
+
+    @media (min-width: 550px) and (max-height: 400px) {
+      .site-header {
+        display: flex;
+        justify-content: space-between;
+        min-height: 0;
+        padding-block: 0.6rem;
+      }
+
+      .primary-nav { gap: 1.6vw; }
+      .site-footer { padding-block: 0.75rem; }
+      .timeline-page .social-links {
+        position: absolute;
+        bottom: 0.5rem;
+      }
+    }
+  </style>
 </head>
 
 <body class="timeline-page">
@@ -42,14 +201,173 @@
   </header>
 
   <main id="not-found">
-    <section class="timeline-copy" aria-labelledby="not-found-title">
-      <header class="timeline-copy-header">
-        <p class="eyebrow">404</p>
-        <h1 id="not-found-title">This page does not exist.</h1>
-        <p>It may have moved. Try <a href="/">the home page</a>, <a href="/timeline/">Pooya's timeline</a>,
-          <a href="/notes/">the notes</a>, or <a href="/webgpu/">the WebGPU examples</a>.</p>
-      </header>
-    </section>
+    <svg class="error-art" viewBox="0 0 600 252" width="600" height="252" aria-hidden="true" focusable="false">
+      <defs>
+        <!-- Numerals from the renderer's Fira Mono Regular, at 200 units per em. -->
+        <path id="four" d="M105.6 33.4H87.8V0H71.6V33.4H14.4V45.8L54.8 140 68.8 134 32.2 47H71.8L73.2 86H87.8V47H105.6Z"/>
+        <g id="digits" transform="translate(0 142) scale(1 -1)">
+          <use href="#four"/>
+          <path d="M180 140Q202 140 213.5 121.7T225 69Q225 34.4 213.5 16.1T180-2.2Q158-2.2 146.5 16.1T135 69Q135 103.4 146.5 121.7T180 140Z
+                   M180 126.4Q152.6 126.4 152.6 69Q152.6 11.4 180 11.4Q207.4 11.4 207.4 69Q207.4 126.4 180 126.4Z"/>
+          <circle cx="180" cy="69" r="13"/>
+          <use href="#four" x="240"/>
+        </g>
+        <mask id="numerals">
+          <use href="#digits" fill="white" stroke="white" stroke-width="3"/>
+        </mask>
+
+        <linearGradient id="letter-trail" x2="0" y2="1">
+          <stop stop-color="var(--matrix-dim)" stop-opacity="0"/>
+          <stop offset=".58" stop-color="var(--matrix-dim)"/>
+          <stop offset=".82" stop-color="currentColor"/>
+          <stop offset=".94" stop-color="var(--matrix-bright)"/>
+        </linearGradient>
+        <radialGradient id="fade" r=".55">
+          <stop offset=".46" stop-color="white"/>
+          <stop offset=".8" stop-color="white" stop-opacity=".8"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <mask id="edges" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="252">
+          <rect width="600" height="252" fill="url(#fade)"/>
+          <g class="number">
+            <use href="#digits" fill="black" stroke="black" stroke-width="9"/>
+          </g>
+        </mask>
+        <pattern id="code" width="300" height="280" patternUnits="userSpaceOnUse">
+          <g font-size="17" fill="white">
+            <text x="10" textLength="280">پکتنایجرهخمیلک</text>
+            <text x="30" textLength="280">غشنچزوفمیکرعصف</text>
+            <text x="50" textLength="280">اتحهلسژدامسقغو</text>
+            <text x="70" textLength="280">بظکزخیاشمهجچیپ</text>
+            <text x="90" textLength="280">طگضعفنقصبکذمنه</text>
+            <text x="110" textLength="280">ثمایهذوبلاپحقژ</text>
+            <text x="130" textLength="280">هقافوپلیتخندها</text>
+            <text x="150" textLength="280">کثبضژچشهپاوذیک</text>
+            <text x="170" textLength="280">جلبانیچتظریهکف</text>
+            <text x="190" textLength="280">گشزپختیذوباستم</text>
+            <text x="210" textLength="280">تیژچشبمعهجورکا</text>
+            <text x="230" textLength="280">ضابنهخملیفژپوک</text>
+            <text x="250" textLength="280">یفنوزمبکسحیثدگ</text>
+            <text x="270" textLength="280">فزژهبکرگتصایعک</text>
+            <text x="290" textLength="280">تکادضبتونعزقچک</text>
+          </g>
+        </pattern>
+        <mask id="letters" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="252">
+          <rect width="300" height="532" fill="url(#code)"/>
+          <rect x="300" width="300" height="532" fill="url(#code)"/>
+        </mask>
+
+        <pattern id="bits" width="144" height="160" patternUnits="userSpaceOnUse">
+          <g fill="white" font-family="var(--mono)" font-size="11" font-weight="600" letter-spacing="1.4">
+            <text y="9">011010010101101010</text>
+            <text y="19">101110101000110101</text>
+            <text y="29">001001010101010010</text>
+            <text y="39">110100111010011101</text>
+            <text y="49">010011010101101100</text>
+            <text y="59">100101100011000110</text>
+            <text y="69">011010010110110101</text>
+            <text y="79">110101101001001011</text>
+            <text y="89">001110010110011100</text>
+            <text y="99">010001101010100011</text>
+            <text y="109">101100110101011010</text>
+            <text y="119">110010100010100101</text>
+            <text y="129">001101011011011110</text>
+            <text y="139">101011101100100001</text>
+            <text y="149">010110010011010110</text>
+            <text y="159">101001111010001001</text>
+          </g>
+        </pattern>
+        <mask id="binary" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="146" fill="url(#bits)">
+          <rect y="-160" width="120" height="320"/>
+          <rect x="120" y="-160" width="120" height="320"/>
+          <rect x="240" y="-160" width="120" height="320"/>
+        </mask>
+
+        <linearGradient id="bit-trail" x2="0" y2=".5" spreadMethod="repeat">
+          <stop stop-color="#eebf00"/>
+          <stop offset=".28" stop-color="#eebf00"/>
+          <stop offset=".7" stop-color="#ffe000"/>
+          <stop offset=".95" stop-color="#ffff54"/>
+        </linearGradient>
+      </defs>
+
+      <g mask="url(#edges)" opacity=".75">
+        <g class="rain" mask="url(#letters)" fill="url(#letter-trail)">
+          <rect x="0" style="--row: 13"/>
+          <rect x="20" style="--row: 7"/>
+          <rect x="40" style="--row: 17"/>
+          <rect x="60" style="--row: 9"/>
+          <rect x="80" style="--row: 2"/>
+          <rect x="100" style="--row: 14"/>
+          <rect x="120" style="--row: 6"/>
+          <rect x="140" style="--row: 19"/>
+          <rect x="160" style="--row: 11"/>
+          <rect x="180" style="--row: 8"/>
+          <rect x="200" style="--row: 15"/>
+          <rect x="220" style="--row: 4"/>
+          <rect x="240" style="--row: 21"/>
+          <rect x="260" style="--row: 10"/>
+          <rect x="280" style="--row: 16"/>
+          <rect x="300" style="--row: 5"/>
+          <rect x="320" style="--row: 13"/>
+          <rect x="340" style="--row: 1"/>
+          <rect x="360" style="--row: 12"/>
+          <rect x="380" style="--row: 18"/>
+          <rect x="400" style="--row: 8"/>
+          <rect x="420" style="--row: 16"/>
+          <rect x="440" style="--row: 3"/>
+          <rect x="460" style="--row: 11"/>
+          <rect x="480" style="--row: 20"/>
+          <rect x="500" style="--row: 7"/>
+          <rect x="520" style="--row: 14"/>
+          <rect x="540" style="--row: 9"/>
+          <rect x="560" style="--row: 17"/>
+          <rect x="580" style="--row: 5"/>
+        </g>
+      </g>
+
+      <g class="number">
+        <g mask="url(#numerals)">
+          <g mask="url(#binary)">
+            <g fill="url(#bit-trail)" transform="translate(0 -160)">
+              <g id="streams">
+                <rect x="0" style="animation-delay: -1.7s"/>
+                <rect x="8" style="animation-delay: -0.2s"/>
+                <rect x="16" style="animation-delay: -1.3s"/>
+                <rect x="24" style="animation-delay: -2.6s"/>
+                <rect x="32" style="animation-delay: -1.3s"/>
+                <rect x="40" style="animation-delay: -0.4s"/>
+                <rect x="48" style="animation-delay: -0.9s"/>
+                <rect x="56" style="animation-delay: -2.2s"/>
+                <rect x="64" style="animation-delay: -0.6s"/>
+                <rect x="72" style="animation-delay: -2.1s"/>
+                <rect x="80" style="animation-delay: -0.8s"/>
+                <rect x="88" style="animation-delay: -1.6s"/>
+                <rect x="96" style="animation-delay: -0.3s"/>
+                <rect x="104" style="animation-delay: -1.1s"/>
+                <rect x="112" style="animation-delay: -0.1s"/>
+                <rect x="120" style="animation-delay: -2.9s"/>
+                <rect x="128" style="animation-delay: -1.9s"/>
+                <rect x="136" style="animation-delay: -1.2s"/>
+              </g>
+              <use href="#streams" x="144"/>
+              <use href="#streams" x="288"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </svg>
+
+    <div class="timeline-copy-header">
+      <h1 id="not-found-title" aria-label="404 — Page not found">Page not found</h1>
+      <p>The link may be outdated, or the page may have moved.</p>
+      <p class="recovery-links">
+        <a href="/">Back home</a>
+        <a href="/timeline/">Timeline</a>
+        <a href="/notes/">Notes</a>
+        <a href="/webgpu/">WebGPU examples</a>
+      </p>
+    </div>
   </main>
 
   <footer class="site-footer">
